@@ -14,7 +14,6 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from playwright.sync_api import sync_playwright
 
-import install
 from realitycheck import (
     Plan,
     capture_screenshot,
@@ -25,7 +24,7 @@ from realitycheck import (
     verify_requirements,
 )
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class App(BaseHTTPRequestHandler):
@@ -230,16 +229,6 @@ class Tests(unittest.TestCase):
         file.with_name("1.png").unlink()
         with self.assertRaises(ValueError):
             generate_report(d["run_id"])
-
-    def test_skills(self):
-        install.build()
-        files = list((ROOT / "skills").glob("*/SKILL.md"))
-        self.assertEqual(len(files), 12)
-        for f in files:
-            self.assertIn("name: " + f.parent.name, f.read_text())
-            self.assertEqual(
-                f.read_bytes(), (install.PLUGIN / f.relative_to(ROOT)).read_bytes()
-            )
 
     def test_mcp(self):
         asyncio.run(demo(self.url))

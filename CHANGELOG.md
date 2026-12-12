@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- Recheck screenshot hashes on status reads and refuse invalid comparisons.
+- Prevent comparisons of a run with itself.
+- Replace generated skills on upgrade and roll back failed catalog swaps.
+- Add CLI plan validation and separate browser, evidence, rendering and transport modules.
+
 ## 1.0.0
 
 - Published 12 standalone skills and a local marketplace builder for Claude Code and Codex.

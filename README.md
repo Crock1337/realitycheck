@@ -6,7 +6,7 @@ A local acceptance testing plugin for **Claude Code** and **Codex CLI**. Turn a 
 
 ![Cart demo showing the two failures fixed and typography pending](demo.svg)
 
-[Install](#install) · [Run the demo](#run-the-demo) · [Skills](#skills) · [MCP reference](#mcp-reference) · [Limitations](#limits-and-privacy)
+[Architecture](ARCHITECTURE.md) · [Install](#install) · [Run the demo](#run-the-demo) · [Skills](#skills) · [MCP reference](#mcp-reference) · [Limitations](#limits-and-privacy)
 
 ## Install
 
@@ -72,6 +72,8 @@ Save this as plan.json. Adapt selectors and expectations to your own test app.
 }
 ```
 
+Preview the checklist without Chromium using `.venv/bin/python realitycheck.py --validate plan.json`. Exit 0 means each check ends in an assertion, 1 indicates gaps and 2 means the plan is invalid. Previewing a plan does not test the app.
+
 Run `.venv/bin/python realitycheck.py plan.json`. Exit 0 requires every supplied check to pass. The example intentionally includes a manual check, so it exits 1. Results are stored in an OS temporary directory. Copy the entire directory to keep the evidence together.
 
 Each requirement starts in a fresh browser context. Server data persists. Use CSS selectors. Each plan accepts 1–30 checks of up to 20 steps each, widths 320–2400, default 1280, height 800.
@@ -98,12 +100,12 @@ The server uses stdio. Running `.venv/bin/python realitycheck.py` without a plan
 | measure_performance | url | Three samples and median when all succeed |
 | collect_console_errors | run_id | Counts per check, without console text |
 | dependency_status | none | Runtime versions and Chromium availability |
-| get_verification_status | run_id | Recorded result |
+| get_verification_status | run_id | Recorded result with current screenshot integrity |
 | capture_screenshot | run_id, check_number | Stored screenshot path and current hash, indexed from 1 |
 | compare_runs | before, after | Same-plan status changes and visual comparison |
 | generate_report | run_id | Rebuilds the HTML and JSON from stored observations |
 
-The MCP process remembers the last 50 runs. Restarting clears that index. Reports on disk survive until temporary files are cleaned up. A different URL, width, order or assertion changes the plan hash. Comparisons require identical hashes.
+The MCP process remembers the last 50 runs. Restarting clears that index. Reports on disk survive until temporary files are cleaned up. A different URL, width, order or assertion changes the plan hash. Comparisons require two distinct runs with identical plan hashes and intact screenshots. A missing or modified screenshot turns the affected status into UNVERIFIED on the next status request. Saved HTML and JSON remain snapshots.
 
 ## Limits and privacy
 
