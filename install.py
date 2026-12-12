@@ -64,6 +64,13 @@ def render(stage):
         version="1.1.0",
         description="Verify local web requirements with Chromium and screenshot evidence.",
     )
+    env = {
+        key: os.environ[key]
+        for key in ("RC_CHROMIUM", "RC_HISTORY_DIR")
+        if os.getenv(key)
+    }
+    if "RC_HISTORY_DIR" in env and not Path(env["RC_HISTORY_DIR"]).is_absolute():
+        raise ValueError("RC_HISTORY_DIR must be absolute")
     for path in sorted((ROOT / "skills").glob("*/SKILL.md")):
         write(destination / path.relative_to(ROOT), path.read_text(encoding="utf8"))
     for name in ("README.md", "LICENSE"):
@@ -82,11 +89,7 @@ def render(stage):
             "mcpServers": {
                 "realitycheck": {
                     "command": sys.executable,
-                    **(
-                        {"env": {"RC_CHROMIUM": os.environ["RC_CHROMIUM"]}}
-                        if os.getenv("RC_CHROMIUM")
-                        else {}
-                    ),
+                    **({"env": env} if env else {}),
                     "args": [str(ROOT / "realitycheck.py")],
                 }
             }

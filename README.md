@@ -40,7 +40,7 @@ Start your trusted local test app, then try this request in Claude Code or Codex
 
 > Use RealityCheck on http://127.0.0.1:3000/. Check that the counter starts at zero, Add increases it to one, Clear resets it and the cart fits at 390 px. Show your checklist first. Report any missing evidence.
 
-Claude Code also offers `/realitycheck:verify`. In Codex choose the verify skill in the skills menu. Review the proposed checks before executing. Ask for a new run after the fix, then compare the two run IDs in the same MCP session.
+Claude Code also offers `/realitycheck:verify`. In Codex choose the verify skill in the skills menu. Review the proposed checks before executing. Ask for a new run after the fix, then compare the two run IDs in the same MCP session or with [local history](#local-history).
 
 ## Skills
 
@@ -100,12 +100,31 @@ The server uses stdio. Running `.venv/bin/python realitycheck.py` without a plan
 | measure_performance | url | Three samples and median when all succeed |
 | collect_console_errors | run_id | Counts per check, without console text |
 | dependency_status | none | Runtime versions and Chromium availability |
+| list_runs | optional limit (1–50) | Newest run IDs, times, plan hashes and report paths |
 | get_verification_status | run_id | Recorded result with current screenshot integrity |
 | capture_screenshot | run_id, check_number | Stored screenshot path and current hash, indexed from 1 |
 | compare_runs | before, after | Same-plan status changes and visual comparison |
 | generate_report | run_id | Rebuilds the HTML and JSON from stored observations |
 
-The MCP process remembers the last 50 runs. Restarting clears that index. Reports on disk survive until temporary files are cleaned up. A different URL, width, order or assertion changes the plan hash. Comparisons require two distinct runs with identical plan hashes and intact screenshots. A missing or modified screenshot turns the affected status into UNVERIFIED on the next status request. Saved HTML and JSON remain snapshots.
+## Local history
+
+By default, the MCP process remembers the last 50 runs. Restarting clears that index. Reports on disk survive until temporary files are cleaned up. A different URL, width, order or assertion changes the plan hash. Comparisons require two distinct runs with identical plan hashes and intact screenshots. A missing or modified screenshot turns the affected status into UNVERIFIED on the next status request. Saved HTML and JSON remain snapshots.
+
+To keep runs across restarts, opt in when installing. Use a dedicated private directory outside your Git checkout. Example for a Linux or macOS terminal:
+
+```bash
+RC_HISTORY_DIR="$HOME/.local/share/realitycheck/cart" python3 install.py --setup claude codex
+```
+
+The installer records that absolute directory in the local plugin configuration. Restart both clients. For standalone CLI runs, export the same variable in your shell. Check the storage field returned by list_runs. It should be sqlite. Client caches may require reinstalling the local plugin when switching settings at the same version.
+
+With persistence enabled, runs.sqlite3 stores result metadata. Each run has a directory containing screenshots and reports. The history has no automatic deletion. Keep unrelated projects in separate histories. To clear one, stop the clients and remove only its dedicated directory after backing up any required evidence.
+
+### Compare from a fresh session
+
+1. Use list_runs to find the relevant times and matching plan hashes. Verify the build identity separately.
+2. Call get_verification_status for both IDs. Check for altered screenshots and missing requirements.
+3. Call compare_runs with distinct IDs. Read after_verified, failed and unverified even when regressions is zero. An unchanged failure still needs work.
 
 ## Limits and privacy
 

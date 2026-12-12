@@ -2,6 +2,10 @@
 
 ## 1.1.0
 
+- Add optional SQLite history and list_runs for resuming verification across client restarts.
+- Include remaining failures, unverified checks and the current verdict in run comparisons.
+- Give each of the 12 skills examples and explicit stopping conditions.
+
 - Recheck screenshot hashes on status reads and refuse invalid comparisons.
 - Prevent comparisons of a run with itself.
 - Replace generated skills on upgrade and roll back failed catalog swaps.

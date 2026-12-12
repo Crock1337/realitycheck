@@ -47,7 +47,7 @@ class App(BaseHTTPRequestHandler):
         body{font:24px system-ui;margin:10%;background:#151e31;color:white}
         button{font:inherit;padding:10px;background:#70edbf;border:0;border-radius:8px}
         </style><h1>Studio / Cart</h1><p>Items: <output>0</output></p>
-        <button onclick="document.querySelector('output').value=1">Add</button>
+        <button id="add" onclick="document.querySelector('output').value=1">Add</button>
         <button id="clear">Clear</button><div style="width:500px;height:20px;background:teal"></div>"""
         if self.fixed:
             page = page.replace(b"width:500px", b"width:80%").replace(
@@ -62,7 +62,7 @@ class App(BaseHTTPRequestHandler):
 async def demo(url):
     add = [
         {"action": "text", "selector": "output", "value": "0"},
-        {"action": "click", "selector": "button:first-of-type"},
+        {"action": "click", "selector": "#add"},
         {"action": "text", "selector": "output", "value": "1"},
     ]
     checks = [
@@ -87,7 +87,7 @@ async def demo(url):
         await client.initialize()
         tools = {t.name for t in (await client.list_tools()).tools}
         assert tools == set(
-            "verify get_verification_status compare_runs capture_screenshot generate_report check_responsive measure_performance verify_requirements dependency_status collect_console_errors".split()
+            "list_runs verify get_verification_status compare_runs capture_screenshot generate_report check_responsive measure_performance verify_requirements dependency_status collect_console_errors".split()
         ), tools
 
         async def call(name, **kwargs):
@@ -229,6 +229,13 @@ class Tests(unittest.TestCase):
         file.with_name("1.png").unlink()
         with self.assertRaises(ValueError):
             generate_report(d["run_id"])
+
+    def test_verify_example(self):
+        body = (ROOT / "skills/verify/SKILL.md").read_text()
+        plan = json.loads(body.split("```json")[1].split("```")[0])["plan"]
+        plan["url"] = self.url
+        d = verify(Plan.model_validate(plan))
+        self.assertEqual([r["status"] for r in d["results"]], ["PASS", "FAIL"])
 
     def test_mcp(self):
         asyncio.run(demo(self.url))

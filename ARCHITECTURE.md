@@ -10,7 +10,7 @@ flowchart TD
   D --> E["Run checks"]
   E --> F["Fresh Chromium context"]
   F --> G["Record results and image hashes"]
-  G --> H["Session index"]
+  G --> H["Memory or SQLite"]
   G --> I["HTML and JSON"]
   B --> J["Inspect or compare"]
   J --> H
@@ -26,6 +26,7 @@ flowchart TD
 | [browser](rc_core/browser.py) | Apply one check in an isolated context, gather metrics and capture the final viewport |
 | [runner](rc_core/runner.py) | Manage browser lifecycle, assemble rows, run diagnostics and repeated samples |
 | [evidence](rc_core/evidence.py) | Index snapshots, validate image integrity, reject invalid comparisons |
+| [history](rc_core/history.py) | Persist an optional per-directory index and recover run paths after restart |
 | [dashboard](rc_core/dashboard.py) | Render local HTML, JSON and visual differences |
 | [server](rc_core/server.py) | Adapt synchronous operations to MCP stdio |
 | [realitycheck.py](realitycheck.py) | Parse CLI arguments and preserve the public Python imports |
@@ -36,8 +37,10 @@ flowchart TD
 1. The plan hash covers the normalized URL, order, widths and steps. It cannot establish whether the agent included every original requirement.
 2. Each run gets a new directory and an ID. Browser contexts do not share cookies. The application may retain server state.
 3. At recording time the index retains each available screenshot's SHA-256. Status reads recheck the current files against those digests. Missing or changed images invalidate the corresponding rows. Comparing, recapturing the affected stored image or regenerating a report requires intact evidence.
-4. Static HTML and JSON describe the original observation. They do not update when files later change. A checksum detects file changes relative to the running process. It is not a digital signature.
-5. The index holds 50 runs per process. Eviction and restart forget metadata without deleting temporary files. Only review trusted local fixtures. Keep captured data private.
+4. Static HTML and JSON describe the original observation. They do not update when files later change. A checksum detects file changes against the recorded digest. It is not a digital signature.
+5. By default the index holds 50 runs per process. Eviction and restart forget metadata without deleting temporary files. Only review trusted local fixtures. Keep captured data private.
+
+6. When RC_HISTORY_DIR is set, the server opens a SQLite index and writes screenshots to run-specific directories. Clients using the same directory share history. Lookups use recorded IDs and reconstruct report paths under that directory. list_runs deliberately returns no verdict. Recheck integrity via get_verification_status.
 
 ## Installation and upgrades
 

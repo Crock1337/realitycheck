@@ -1,22 +1,21 @@
 """Execute plans and record runs independently of the calling client."""
 
 import os
-import tempfile
 from datetime import datetime, timezone
 from importlib.metadata import version
-from pathlib import Path
 from uuid import uuid4
 
 from playwright.sync_api import sync_playwright
 
 from .browser import single
-from .evidence import record
+from .evidence import new_folder, record
 from .models import Check, Plan, Step, verify_requirements
 
 
 def verify(plan: Plan):
     """Run a reviewed plan on a trusted local test app. Returns fresh evidence paths."""
-    folder = Path(tempfile.mkdtemp(prefix="realitycheck-"))
+    run_id = uuid4().hex
+    folder = new_folder(run_id)
     digest = verify_requirements(plan)["plan_sha256"]
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     rows = []
@@ -56,7 +55,7 @@ def verify(plan: Plan):
                     image=None,
                 )
             )
-    return record(folder, rows, digest, uuid4().hex, started)
+    return record(folder, rows, digest, run_id, started)
 
 
 def dependency_status() -> dict:

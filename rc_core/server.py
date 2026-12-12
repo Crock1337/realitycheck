@@ -10,6 +10,7 @@ from .evidence import (
     compare_runs,
     generate_report,
     get_verification_status,
+    list_runs,
 )
 from .models import verify_requirements
 from .runner import check_responsive, dependency_status, measure_performance, verify
@@ -33,6 +34,7 @@ def create_server():
         check_responsive,
         measure_performance,
         dependency_status,
+        list_runs,
         capture_screenshot,
         compare_runs,
         collect_console_errors,

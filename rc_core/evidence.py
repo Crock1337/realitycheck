@@ -1,11 +1,14 @@
-"""Session-scoped evidence index. Verify stored images before reusing them."""
+"""Local evidence index. Verify stored images before reusing them."""
 
 import hashlib
+import os
+import tempfile
 from copy import deepcopy
 from pathlib import Path
 from threading import Lock
 
 from .dashboard import compare, report
+from .history import SQLiteHistory
 
 
 class RunStore:
@@ -28,8 +31,44 @@ class RunStore:
                 raise ValueError("Run unavailable. Check the MCP session or rerun.")
             return deepcopy(self._runs[run_id])
 
+    def recent(self, limit):
+        with self._lock:
+            return list(reversed(self._runs))[:limit]
 
-_store = RunStore()
+
+def configured_store():
+    root = os.getenv("RC_HISTORY_DIR")
+    return SQLiteHistory(root) if root else RunStore()
+
+
+_store = configured_store()
+
+
+def new_folder(run_id):
+    if isinstance(_store, SQLiteHistory):
+        folder = _store.folder(run_id)
+        folder.mkdir(mode=0o700)
+        return folder
+    return Path(tempfile.mkdtemp(prefix="realitycheck-"))
+
+
+def list_runs(limit: int = 10) -> dict:
+    """List newest recorded snapshots. Use get_verification_status to recheck evidence."""
+    if not 1 <= limit <= 50:
+        raise ValueError("Choose a limit from 1 to 50")
+    rows = []
+    for key in _store.recent(limit):
+        data = _store.get(key)
+        rows.append(
+            {
+                k: data[k]
+                for k in ("run_id", "started", "plan_sha256", "total", "report")
+            }
+        )
+    return {
+        "storage": "sqlite" if isinstance(_store, SQLiteHistory) else "memory",
+        "runs": rows,
+    }
 
 
 def checksum(path):
