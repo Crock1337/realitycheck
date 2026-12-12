@@ -1,0 +1,51 @@
+# How RealityCheck runs a check
+
+The plugin supplies instructions and an MCP server entry point. The agent maps the user request to a plan. Only the supplied assertions run. The local CLI accepts the same plan without a model.
+
+```mermaid
+flowchart TD
+  A["Claude Code or Codex"] --> B["MCP adapter"]
+  C["CLI"] --> D["Plan validation"]
+  B --> D
+  D --> E["Run checks"]
+  E --> F["Fresh Chromium context"]
+  F --> G["Record results and image hashes"]
+  G --> H["Memory or SQLite"]
+  G --> I["HTML and JSON"]
+  B --> J["Inspect or compare"]
+  J --> H
+  J --> K["Validate image hashes"]
+  K --> L["Status or visual comparison"]
+```
+
+## Where to make changes
+
+| Module | Responsibility |
+| --- | --- |
+| [models](rc_core/models.py) | Validate inputs, decide if a final assertion exists, compute a normalized plan hash |
+| [browser](rc_core/browser.py) | Apply one check in an isolated context, gather metrics and capture the final viewport |
+| [runner](rc_core/runner.py) | Manage browser lifecycle, assemble rows, run diagnostics and repeated samples |
+| [evidence](rc_core/evidence.py) | Index snapshots, validate image integrity, reject invalid comparisons |
+| [history](rc_core/history.py) | Persist an optional per-directory index and recover run paths after restart |
+| [dashboard](rc_core/dashboard.py) | Render local HTML, JSON and visual differences |
+| [server](rc_core/server.py) | Adapt synchronous operations to MCP stdio |
+| [realitycheck.py](realitycheck.py) | Parse CLI arguments and preserve the public Python imports |
+| [install.py](install.py) | Assemble both local marketplaces and register selected clients |
+
+## Evidence lifetime
+
+1. The plan hash covers the normalized URL, order, widths and steps. It cannot establish whether the agent included every original requirement.
+2. Each run gets a new directory and an ID. Browser contexts do not share cookies. The application may retain server state.
+3. At recording time the index retains each available screenshot's SHA-256. Status reads recheck the current files against those digests. Missing or changed images invalidate the corresponding rows. Comparing, recapturing the affected stored image or regenerating a report requires intact evidence.
+4. Static HTML and JSON describe the original observation. They do not update when files later change. A checksum detects file changes against the recorded digest. It is not a digital signature.
+5. By default the index holds 50 runs per process. Eviction and restart forget metadata without deleting temporary files. Only review trusted local fixtures. Keep captured data private.
+
+6. When RC_HISTORY_DIR is set, the server opens a SQLite index and writes screenshots to run-specific directories. Clients using the same directory share history. Lookups use recorded IDs and reconstruct report paths under that directory. list_runs deliberately returns no verdict. Recheck integrity via get_verification_status.
+
+## Installation and upgrades
+
+Source skills live in [skills](skills). The two clients require different manifests. The installer renders both into a staging directory, with the same version, skill files and absolute Python path. It replaces the generated plugin and two catalogs, rolling back handled filesystem failures. The registration commands run afterward and may succeed independently. Keep the original checkout and run setup again after an update.
+
+## Testing
+
+Run `python -m unittest -v` inside the prepared virtual environment. [Architecture tests](tests/test_architecture.py) isolate filesystem state and exercise failure cases. [Integration tests](tests/test_integration.py) use local fixtures, Chromium and a real stdio client. The [agent evaluation scenarios](CONTRIBUTING.md#agent-evaluation) still require live client sessions.

@@ -25,7 +25,7 @@ b{font: bold 12px monospace;letter-spacing:.04em;color:#ffd078}.PASS{color:#80ea
 span{flex:1;min-width:145px;overflow-wrap:anywhere}img{display:block;width:100%;border-radius:8px;margin:12px 0}
 figure{margin:0;flex:1;min-width:min(270px,100%)}.grid{align-items:start}footer{margin-top:32px}
 @media(max-width:650px){input{width:100%}summary{gap:8px}summary span{order:3;flex-basis:100%}button{font-size:13px}}
-</style><header><strong><i>✓</i> RealityCheck</strong><small>LOCAL EVIDENCE &nbsp; / &nbsp; 1.0</small></header>"""
+</style><header><strong><i>✓</i> RealityCheck</strong><small>LOCAL EVIDENCE &nbsp; / &nbsp; 1.1</small></header>"""
 
 FILTER = """<p id="empty" hidden>No matching checks.</p><script>
 let filter='ALL';
@@ -96,6 +96,11 @@ def compare(before, after):
         HEAD
         + "<h1>Before &amp; after</h1><p>Pixel changes are review signals. Open each row for images.</p>"
     )
+    pending = sum(row["status"] == "UNVERIFIED" for row in after["results"])
+    failed = sum(row["status"] == "FAIL" for row in after["results"])
+    complete = not (pending or failed)
+    label = "All supplied checks passed" if complete else "Verification incomplete"
+    body += f"<h2>{label}</h2><p>After · {failed} failed · {pending} unverified</p>"
     changes = []
     for i, (a, b) in enumerate(
         zip(before["results"], after["results"], strict=True), 1
@@ -144,6 +149,9 @@ def compare(before, after):
     path = folder / f"compare-{before['run_id']}.html"
     path.write_text(body + "</html>", encoding="utf8")
     return dict(
+        after_verified=complete,
+        failed=failed,
+        unverified=pending,
         changes=changes,
         report=str(path),
         regressions=sum(r["regression"] for r in changes),

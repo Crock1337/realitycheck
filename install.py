@@ -8,6 +8,7 @@ import subprocess
 import sys
 import venv
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parent
 MARKET = ROOT / ".local-market"
@@ -22,34 +23,73 @@ def write(path, data):
 
 
 def build():
+    """Stage both catalogs and the plugin before touching the installed version."""
+    if MARKET.is_symlink():
+        raise ValueError("Expected a local marketplace directory")
+    MARKET.mkdir(parents=True, exist_ok=True)
+    paths = (
+        "plugins/realitycheck",
+        ".claude-plugin/marketplace.json",
+        ".agents/plugins/marketplace.json",
+    )
+    with TemporaryDirectory(dir=MARKET) as tmp:
+        stage = Path(tmp) / "new"
+        render(stage)
+        replaced = []
+        try:
+            for name in paths:
+                target = MARKET / name
+                if target.is_symlink() or target.parent.is_symlink():
+                    raise ValueError("Unexpected symlink in generated marketplace")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                backup = Path(tmp) / "previous" / name
+                if target.exists():
+                    backup.parent.mkdir(parents=True, exist_ok=True)
+                    target.rename(backup)
+                replaced.append((target, backup))
+                (stage / name).rename(target)
+        except (ValueError, OSError):
+            for target, backup in reversed(replaced):
+                if target.exists():
+                    target.rename(stage / target.relative_to(MARKET))
+                if backup.exists():
+                    backup.rename(target)
+            raise
+
+
+def render(stage):
+    destination = stage / "plugins/realitycheck"
     meta = dict(
         name="realitycheck",
-        version="1.0.0",
+        version="1.1.0",
         description="Verify local web requirements with Chromium and screenshot evidence.",
     )
+    env = {
+        key: os.environ[key]
+        for key in ("RC_CHROMIUM", "RC_HISTORY_DIR")
+        if os.getenv(key)
+    }
+    if "RC_HISTORY_DIR" in env and not Path(env["RC_HISTORY_DIR"]).is_absolute():
+        raise ValueError("RC_HISTORY_DIR must be absolute")
     for path in sorted((ROOT / "skills").glob("*/SKILL.md")):
-        write(PLUGIN / path.relative_to(ROOT), path.read_text(encoding="utf8"))
+        write(destination / path.relative_to(ROOT), path.read_text(encoding="utf8"))
     for name in ("README.md", "LICENSE"):
-        write(PLUGIN / name, (ROOT / name).read_text(encoding="utf8"))
+        write(destination / name, (ROOT / name).read_text(encoding="utf8"))
     write(
-        PLUGIN / ".claude-plugin/plugin.json",
+        destination / ".claude-plugin/plugin.json",
         dict(meta, author={"name": "Crock1337"}, license="MIT"),
     )
     write(
-        PLUGIN / ".codex-plugin/plugin.json",
+        destination / ".codex-plugin/plugin.json",
         dict(meta, skills="./skills/", mcpServers="./.mcp.json"),
     )
     write(
-        PLUGIN / ".mcp.json",
+        destination / ".mcp.json",
         {
             "mcpServers": {
                 "realitycheck": {
                     "command": sys.executable,
-                    **(
-                        {"env": {"RC_CHROMIUM": os.environ["RC_CHROMIUM"]}}
-                        if os.getenv("RC_CHROMIUM")
-                        else {}
-                    ),
+                    **({"env": env} if env else {}),
                     "args": [str(ROOT / "realitycheck.py")],
                 }
             }
@@ -57,7 +97,7 @@ def build():
     )
     path = "./plugins/realitycheck"
     write(
-        MARKET / ".claude-plugin/marketplace.json",
+        stage / ".claude-plugin/marketplace.json",
         {
             "name": "realitycheck-local",
             "owner": {"name": "Crock1337"},
@@ -65,7 +105,7 @@ def build():
         },
     )
     write(
-        MARKET / ".agents/plugins/marketplace.json",
+        stage / ".agents/plugins/marketplace.json",
         {
             "name": "realitycheck-local",
             "plugins": [
