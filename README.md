@@ -1,56 +1,67 @@
 # RealityCheck
 
-**Your AI says it's done. Make it prove it.**
+**Your AI says it’s done. Make it prove it.**
 
-Local acceptance checks for **Claude Code** and **Codex CLI**. A skill translates your request into a checklist. An MCP server drives Chromium and returns an HTML report, JSON and screenshots. No separate AI key or hosted dashboard.
+A local acceptance testing plugin for **Claude Code** and **Codex CLI**. Turn a feature request into a checklist, run it in Chromium and open a report with screenshots for each tested requirement.
 
-> Add an item, empty the cart, check the mobile layout and review typography.
+![Cart demo showing the two failures fixed and typography pending](demo.svg)
 
-| Requirement | Result | Evidence from the included demo |
-| --- | --- | --- |
-| Add an item | 🟢 PASS | Counter changed from 0 to 1 |
-| Empty the cart | 🔴 FAIL | Counter stayed at 1 after Clear |
-| Fit at 390 px | 🔴 FAIL | Page wider than viewport |
-| Review typography | 🟡 UNVERIFIED | Requires human judgment |
+[Install](#install) · [Run the demo](#run-the-demo) · [Skills](#skills) · [MCP reference](#mcp-reference) · [Limitations](#limits-and-privacy)
 
-## Try it locally
+## Install
 
-Use Python 3.11 or 3.12, Git and a recent Claude Code or Codex CLI with plugin support. Linux/macOS shell:
+Use Python 3.11+ with venv and a recent Claude Code or Codex CLI supporting plugins. Run from a terminal.
 
 ```bash
 git clone https://github.com/Crock1337/realitycheck.git
 cd realitycheck
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install "mcp==1.29.0" "playwright==1.62.0"
-python -m playwright install chromium
-python -m unittest -v
+python3 install.py --setup claude codex
 ```
 
-Open the printed HTML path. The demo test succeeds when the two deliberate bugs are caught. It also runs an all-green case over real MCP stdio. If using a system Chromium, set RC_CHROMIUM to its absolute executable path instead of downloading a browser.
+For a single client, omit the other name. Restart your client. To upgrade, pull changes in the same checkout and repeat the setup command. If the marketplace points to another location, update that original checkout.
 
-## Install once
+The installer creates a local .venv, installs [dependencies](requirements.txt) and downloads Chromium headless shell. It builds a marketplace under .local-market and registers it in each requested client's user settings. Keep the checkout in place. The generated manifests reference absolute local paths. To inspect without registering, run `python3 install.py --setup` without client names.
+
+Already have Chromium? Set `RC_CHROMIUM` to its absolute path before setup. On Linux, if system libraries are missing, review the packages requested by `.venv/bin/python -m playwright install-deps chromium` before installing them. On Windows use `.venv\Scripts\python.exe` in place of `.venv/bin/python`.
+
+## Run the demo
 
 ```bash
-python install.py claude codex
+.venv/bin/python -m unittest -v
 ```
 
-Pass only `claude` or `codex` if you use one. The installer builds the skill, two manifests and stdio configuration in .local-market and registers the plugin in each selected CLI's user settings. Run without arguments to inspect the generated files first. Keep this folder and virtual environment in place. Restart your client.
+Open the two HTML paths printed by the tests. One shows the initial run. The other compares that run with a fixed cart, including a pixel mask for every comparable pair. Filter by status, search a requirement and expand a row to inspect its screenshot.
 
-- Claude Code — `/realitycheck:verify Check the cart on http://127.0.0.1:3000/ against my original request`
-- Codex — select the RealityCheck verify skill from the skills menu or ask “Use RealityCheck to verify my original requirements on http://127.0.0.1:3000/”.
+The demonstration uses a disposable local HTTP server. Clear initially does nothing and a 500 px element overflows a 390 px viewport. The test repairs both in the fixture and reruns exactly the same plan. Typography remains a human decision. The test passes when these outcomes are detected.
 
-Ask for the checklist before running and compare it with your request. When fixing a bug, rerun the same plan and compare the SHA-256 values. A changed hash means the plan changed.
+## Try your own app
+
+Start your trusted local test app, then try this request in Claude Code or Codex.
+
+> Use RealityCheck on http://127.0.0.1:3000/. Check that the counter starts at zero, Add increases it to one, Clear resets it and the cart fits at 390 px. Show your checklist first. Report any missing evidence.
+
+Claude Code also offers `/realitycheck:verify`. In Codex choose the verify skill in the skills menu. Review the proposed checks before executing. Ask for a new run after the fix, then compare the two run IDs in the same MCP session.
+
+## Skills
+
+| Stage | Skills | Evidence |
+| --- | --- | --- |
+| Plan | [requirements](skills/requirements/SKILL.md) · [verify](skills/verify/SKILL.md) | Explicit acceptance criteria and SHA-256 |
+| Interact | [frontend-check](skills/frontend-check/SKILL.md) · [backend-check](skills/backend-check/SKILL.md) | Browser state changes and typed JSON fields |
+| Inspect | [responsive-check](skills/responsive-check/SKILL.md) · [accessibility-check](skills/accessibility-check/SKILL.md) | Overflow and potential labeling issues |
+| Measure | [performance-check](skills/performance-check/SKILL.md) · [dependency-check](skills/dependency-check/SKILL.md) | Local load samples and runtime versions |
+| Compare | [regression-check](skills/regression-check/SKILL.md) · [visual-diff](skills/visual-diff/SKILL.md) | Regressions, image pairs and changed pixels |
+| Deliver | [evidence](skills/evidence/SKILL.md) · [final-report](skills/final-report/SKILL.md) | Screenshot paths, JSON and interactive HTML |
 
 ## Run without a model
 
-Save this as plan.json and adapt the selectors to your running test app.
+Save this as plan.json. Adapt selectors and expectations to your own test app.
 
 ```json
 {
   "url": "http://127.0.0.1:3000/",
   "checks": [
-    {"requirement":"Add an item","steps":[
+    {"requirement":"Add one item","steps":[
       {"action":"text","selector":"output","value":"0"},
       {"action":"click","selector":"#add"},
       {"action":"text","selector":"output","value":"1"}
@@ -61,24 +72,47 @@ Save this as plan.json and adapt the selectors to your running test app.
 }
 ```
 
-Run `python realitycheck.py plan.json`. Exit code 0 requires every check to pass. Running without a path starts MCP. Tool name is `verify`, arguments are `{"plan": …}`.
+Run `.venv/bin/python realitycheck.py plan.json`. Exit 0 requires every supplied check to pass. The example intentionally includes a manual check, so it exits 1. Results are stored in an OS temporary directory. Copy the entire directory to keep the evidence together.
 
-Each check starts in a fresh browser context at the plan URL. Use CSS selectors with click, fill (value), visible and text (exact trimmed visible inner text). End with visible, text or fits. Fits measures horizontal document overflow only. Width defaults to 1280, height is 800. Missing final assertions stay unverified. Server-side state persists across checks.
+Each requirement starts in a fresh browser context. Server data persists. Use CSS selectors. Each plan accepts 1–30 checks of up to 20 steps each, widths 320–2400, default 1280, height 800.
+
+| Action | Inputs and meaning |
+| --- | --- |
+| click, fill | Selector and, for fill, a nonempty value. End with a separate assertion. |
+| visible, text | Selector and, for text, exact trimmed visible text as value. |
+| fits | Horizontal document overflow only. |
+| json | Standalone check on a JSON GET URL. Selector is the top-level key. Value is a JSON scalar encoded as a string, e.g. `"0"` for number zero. |
+| load_ms | Positive integer budget as a string for initial navigation through load. |
+| a11y | Checks missing image alt attributes and a subset of unnamed controls. |
+| no_errors | Checks console errors and uncaught exceptions observed up to the step. |
+
+## MCP reference
+
+The server uses stdio. Running `.venv/bin/python realitycheck.py` without a plan starts it. The plugin handles this for you.
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| verify_requirements | plan | Checklist, missing assertions and plan hash |
+| verify | plan | Run ID, verdicts and report path |
+| check_responsive | url, optional widths | Defaults to 390, 768 and 1280 |
+| measure_performance | url | Three samples and median when all succeed |
+| collect_console_errors | run_id | Counts per check, without console text |
+| dependency_status | none | Runtime versions and Chromium availability |
+| get_verification_status | run_id | Recorded result |
+| capture_screenshot | run_id, check_number | Stored screenshot path and current hash, indexed from 1 |
+| compare_runs | before, after | Same-plan status changes and visual comparison |
+| generate_report | run_id | Rebuilds the HTML and JSON from stored observations |
+
+The MCP process remembers the last 50 runs. Restarting clears that index. Reports on disk survive until temporary files are cleaned up. A different URL, width, order or assertion changes the plan hash. Comparisons require identical hashes.
 
 ## Limits and privacy
 
-Use trusted, disposable local apps and synthetic data only. Clicks can change data. HTTP localhost or 127.0.0.1 with an explicit port is required. Cross-origin HTTP resources and WebSockets are blocked, so some dev apps may behave differently. This is not a sandbox. Screenshots and reports can contain private information. They stay in temporary folders until cleaned up. The agent receives result metadata under your client's normal data settings. Review before sharing.
+- Use disposable local apps and synthetic data. Clicks can change server data. Never put secrets in checks. Screenshots may contain sensitive information.
+- Only HTTP localhost or 127.0.0.1 with an explicit port and no query or fragment is accepted. Cross-origin HTTP resources and WebSockets are blocked. Some apps depend on these. This is not a sandbox.
+- The agent sees requirement names, result metadata and paths. Review artifacts before sharing. No independent AI account is needed for the CLI.
+- A pass applies only to supplied assertions. Review omitted requirements yourself. Unavailable pages, manual checks and missing final assertions remain unverified. Pixel changes need human review. The accessibility and timing checks cannot establish WCAG compliance or production performance.
+- To remove the integration, uninstall realitycheck@realitycheck-local in each client and remove its local marketplace before moving the checkout.
 
-The skill guides the agent. It cannot force a complete checklist or prevent unsupported claims. A pass applies only to the supplied assertions. No background hooks, cloud registration or automatic commits.
+## Development
 
-## License
-
-MIT License
-
-Copyright (c) 2026 Crock1337
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+See [contributing](CONTRIBUTING.md), [release history](CHANGELOG.md) and the [MIT license](LICENSE).
