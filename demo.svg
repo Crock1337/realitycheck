@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 400" role="img" aria-label="RealityCheck demo. Before and after the cart fix. One of four checks passed before, three after and one remains unverified.">
+<style>
+text{font-family:system-ui,sans-serif;fill:#e7edf6}.meta{font:15px monospace;letter-spacing:1px;fill:#acbcd2}.name{font-size:20px}.state{font:600 16px monospace}
+.PASS{fill:#78efc0}.FAIL{fill:#ff959e}.UNVERIFIED{fill:#ffcf80}
+@media(prefers-reduced-motion:no-preference){.after{animation:reveal 5s ease infinite}@keyframes reveal{0%,12%{opacity:.3}30%,100%{opacity:1}}}
+</style>
+<rect width="1040" height="400" rx="22" fill="#101722"/>
+<rect x="42" y="36" width="44" height="44" rx="13" fill="#78efc0"/>
+<path d="m53 59 8 8 15-18" stroke="#112b27" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="102" y="70" font-size="37" font-weight="700" letter-spacing="-1.5">RealityCheck</text>
+<text x="994" y="63" class="meta" text-anchor="end">CLAUDE CODE  /  CODEX CLI</text>
+<text x="46" y="128" class="meta">CART DEMO</text><text x="570" y="128" class="meta">BEFORE · 1/4</text><text x="795" y="128" class="meta">AFTER · 3/4</text>
+<path d="M42 146H998" stroke="#304052"/>
+<text x="46" y="180" class="meta">01</text>
+<text x="92" y="181" class="name">Add one item</text>
+<text x="570" y="180" class="state PASS">PASS</text>
+<text x="795" y="180" class="after state PASS">PASS</text>
+<path d="M42 203H998" stroke="#304052"/>
+<text x="46" y="237" class="meta">02</text>
+<text x="92" y="238" class="name">Empty the cart</text>
+<text x="570" y="237" class="state FAIL">FAIL</text>
+<text x="795" y="237" class="after state PASS">PASS</text>
+<path d="M42 260H998" stroke="#304052"/>
+<text x="46" y="294" class="meta">03</text>
+<text x="92" y="295" class="name">Fit on mobile</text>
+<text x="570" y="294" class="state FAIL">FAIL</text>
+<text x="795" y="294" class="after state PASS">PASS</text>
+<path d="M42 317H998" stroke="#304052"/>
+<text x="46" y="351" class="meta">04</text>
+<text x="92" y="352" class="name">Review typography</text>
+<text x="570" y="351" class="state UNVERIFIED">UNVERIFIED</text>
+<text x="795" y="351" class="after state UNVERIFIED">UNVERIFIED</text>
+</svg>
