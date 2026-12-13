@@ -8,6 +8,29 @@ A local acceptance testing plugin for **Claude Code** and **Codex CLI**. Verify 
 
 [Architecture](ARCHITECTURE.md) · [Install](#install) · [Run the demo](#run-the-demo) · [Skills](#skills) · [MCP reference](#mcp-reference) · [Limitations](#limits-and-privacy)
 
+## 3.1 · Check the amount and the viewport
+
+A cart can display a total and still charge the wrong amount. A layout can fit a desktop and overflow a phone. RealityCheck now compares recognized requirements with the proposed test before running it.
+
+| Requirement | Insufficient check | Evidence to supply |
+| --- | --- | --- |
+| При двух добавлениях сумма 1000 ₸ | The total is visible | Click twice, then check the exact total text including currency |
+| Страница помещается на экране 390 px | The page fits at 1280 px | Run `fits` at 390 px after the final action |
+
+```json
+{"requirement":"5.1","steps":[{"action":"click","selector":"#add"},{"action":"click","selector":"#add"},{"action":"text","selector":"#total","value":"1000 ₸"}]}
+```
+
+```json
+{"requirement":"6.1","width":390,"steps":[{"action":"fits"}]}
+```
+
+For plans, inspect `quality_gaps` in verify_requirements using one-based row numbers. For tasks, verify_task returns gaps keyed by criterion ID. Weak checks remain UNVERIFIED and can be replaced in the same task. A valid test that detects broken behavior returns FAIL and stays locked. Fix the app and replay it.
+
+**Reproduce the regression** with `.venv/bin/python -m unittest tests.test_matching -v`. In the six-step cart exercise the weak checks previously earned 8/8. With this update they earned 6/8. The stronger checks found a wrong total and 170 px of horizontal overflow. The fixed cart passed 8/8 and the final audit.
+
+These rules recognize selected English and Russian phrases. Use one monetary target per criterion, with a price or total label and an explicit currency. Supported currencies include KZT, USD, EUR and RUB. Write thousands with spaces or without grouping. For a mobile fit requirement with no explicit width, use 320–480 px. Keep each viewport separate. These checks cannot infer which product or selector is correct. Browser text must still match the actual displayed text exactly.
+
 ## 3.0 · Verify the original request
 
 RealityCheck now builds the checklist directly from the first message. The agent can inspect the split before writing any tests. Try this prompt in Claude Code or Codex CLI with trusted hooks enabled.

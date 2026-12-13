@@ -12,6 +12,7 @@ from playwright.sync_api import sync_playwright
 from .browser import single
 from .evidence import new_folder, record
 from .local import execute
+from .matching import mismatch
 from .models import Check, Plan, Step
 
 
@@ -43,6 +44,9 @@ def run_checks(plan, metadata=None):
             )
             rows.append(row)
             if missing:
+                continue
+            if metadata is None and (reason := mismatch(c.requirement, c)):
+                row.update(detail=reason, quality_gap=reason)
                 continue
             if c.local:
                 row["kind"] = c.local.kind
