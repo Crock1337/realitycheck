@@ -30,8 +30,8 @@ def exercise(page, steps, metrics, response):
                     target.click()
                 case "fill":
                     target.fill(step.value)
-                case "visible":
-                    target.wait_for(state="visible")
+                case "visible" | "hidden":
+                    target.wait_for(state=step.action)
                 case "text":
                     target.wait_for(state="visible")
                     until = time.monotonic() + 2

@@ -65,3 +65,9 @@ With RC_HISTORY_DIR enabled, task_memory.py checkpoints task metadata and assert
 A check carries browser steps or one typed local specification. The runner dispatches API, SQLite and CLI assertions to [local.py](rc_core/local.py) in checklist order. Only browser steps need a Playwright session. SQLite and CLI resolve names through the environment provided by the operator. The fixture configuration digest participates in plan and task identity. Browser-only plans omit the optional local field for compatibility.
 
 Each completed local assertion writes a numbered JSON receipt. The evidence store indexes its digest. Status reads and Stop validate the corresponding receipt or screenshot. A failed comparison yields FAIL. Missing configuration, timeouts and unavailable evidence leave the row UNVERIFIED. Reports compare local verdicts without pixel analysis.
+
+## Quality review
+
+Numbered tasks apply [quality.py](rc_core/quality.py) before locking new assertions. Insufficient transition evidence stays pending without executing that check. Accepted checks run again on each attempt. Prior passing IDs survive checkpoints, and stages.py recomputes coverage and regressions from the current rows on every integrity read.
+
+The submit hook stores a normalized prompt digest alongside the outline digest. audit_task compares the caller's source with that digest, checks the ordered criterion IDs and labels, then reads the integrity-checked run. Legacy and unguarded tasks fall back to the outline. An audit cannot observe edits after a run or establish semantic equivalence. It never grants a new completion receipt.

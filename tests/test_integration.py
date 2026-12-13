@@ -87,7 +87,7 @@ async def demo(url):
         await client.initialize()
         tools = {t.name for t in (await client.list_tools()).tools}
         assert tools == set(
-            "task_status analyze_prompt begin_task verify_task list_runs verify get_verification_status compare_runs capture_screenshot generate_report check_responsive measure_performance verify_requirements dependency_status collect_console_errors".split()
+            "audit_task task_status analyze_prompt begin_task verify_task list_runs verify get_verification_status compare_runs capture_screenshot generate_report check_responsive measure_performance verify_requirements dependency_status collect_console_errors".split()
         ), tools
 
         async def call(name, **kwargs):
@@ -139,6 +139,16 @@ async def demo(url):
             "verify_task", task_id=task["task_id"], checks=[], compact=True
         )
         assert "results" not in compact and compact["pending"] == partial["pending"]
+        audit = await call(
+            "audit_task",
+            task_id=task["task_id"],
+            original_prompt="1. Title\n2. Empty\n3. Add | Count\n4. Clear | Layout\n5. Mobile\n6. Errors",
+        )
+        assert (
+            audit["scope_matches"]
+            and audit["coverage_percent"] == 50
+            and not audit["verified"]
+        )
         assert not partial["verified"]
         assert [s["status"] for s in partial["stages"]] == [
             "DONE",

@@ -20,6 +20,7 @@ class Step(Strict):
         "click",
         "fill",
         "visible",
+        "hidden",
         "text",
         "fits",
         "json",
@@ -33,7 +34,7 @@ class Step(Strict):
     @model_validator(mode="after")
     def complete(self):
         if bool(self.selector) != (
-            self.action in {"click", "fill", "text", "visible", "json"}
+            self.action in {"click", "fill", "text", "visible", "hidden", "json"}
         ):
             raise ValueError("Check the selector for this action")
         if bool(self.value) != (self.action in {"fill", "text", "load_ms", "json"}):

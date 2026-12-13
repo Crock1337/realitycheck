@@ -112,6 +112,9 @@ def main():
             print(
                 f"{verdict}  {result['completed_steps']}/{len(result['stages'])} steps"
             )
+            print("Criterion coverage", str(result["coverage_percent"]) + "%")
+            for key, reason in result["quality_gaps"].items():
+                print(key, reason)
             if result["pending"]:
                 print("Pending", ", ".join(result["pending"]))
             print(result["report"])
