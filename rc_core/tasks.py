@@ -1,11 +1,11 @@
 """Keep the original numbered scope independent from agent-supplied checks."""
 
 import json
-import re
 from threading import Lock
 from uuid import uuid4
 
 from . import guard
+from .contract import compile_prompt, parse
 from .models import Check, Plan
 from .quality import gap
 from .runner import run_checks
@@ -15,28 +15,27 @@ _tasks = {}
 _lock = Lock()
 
 
-def parse(outline):
-    criteria = {}
-    for number, line in enumerate(filter(str.strip, outline.splitlines()), 1):
-        match = re.fullmatch(r"(\d+)[.)]\s+(.+)", line.strip())
-        if not match or int(match[1]) != number:
-            raise ValueError("Number each step consecutively from 1, one per line.")
-        for j, text in enumerate(match[2].split("|"), 1):
-            if not 1 <= len(text.strip()) <= 480:
-                raise ValueError("Each criterion needs 1–480 characters")
-            criteria[f"{number}.{j}"] = text.strip()
-    if not 1 <= len(criteria) <= 30:
-        raise ValueError("Supply 1–30 criteria")
-    return criteria
+def begin_prompt(url: str, prompt: str, guard_id: str | None = None) -> dict:
+    """Create all criteria from the exact user message. Pass the submit hook guard_id when present."""
+    plan = compile_prompt(prompt)
+    return _begin(url, plan["outline"], guard_id, prompt)
 
 
 def begin_task(url: str, outline: str, guard_id: str | None = None) -> dict:
     """Use url="local" for CLI/SQLite only. Freeze every numbered line. Separate independently verifiable criteria with |."""
+    return _begin(url, outline, guard_id, None)
+
+
+def _begin(url, outline, guard_id, source):
     items = parse(outline)
     Plan(url=url, checks=[Check(requirement="URL validation")])
     key = uuid4().hex
     with _lock:
-        original = guard.update(guard_id, outline, key) if guard_id else None
+        original = (
+            guard.update(guard_id, outline, key, source=source)
+            if guard_id
+            else (guard.digest(source) if source else None)
+        )
         if len(_tasks) >= 50:
             _tasks.pop(next(iter(_tasks)))
         state = dict(
@@ -82,7 +81,7 @@ def task_status(task_id: str) -> dict:
 
 
 def verify_task(task_id: str, checks: list[Check], compact: bool = False) -> dict:
-    """Run all criteria. Use compact for pending work and verdicts without full result rows."""
+    """Run all criteria. When audit_required is true, call audit_task with the original prompt before claiming completion."""
     state, locked, lock = _lookup(task_id)
     with lock:
         url, outline, ticket = state["url"], state["outline"], state["guard_id"]
@@ -170,6 +169,12 @@ def verify_task(task_id: str, checks: list[Check], compact: bool = False) -> dic
         checkpoint(task_id, state)
         if ticket:
             guard.update(ticket, outline, task_id, data)
+        data["checks_passed"] = data["verified"]
+        data["audit_required"] = bool(
+            (ticket or state.get("prompt_sha256")) and data["checks_passed"]
+        )
+        if data["audit_required"]:
+            data["verified"] = False
         if compact:
             return {
                 k: data[k]
@@ -178,6 +183,8 @@ def verify_task(task_id: str, checks: list[Check], compact: bool = False) -> dic
                     "verified",
                     "stages",
                     "completed_steps",
+                    "audit_required",
+                    "checks_passed",
                     "pending",
                     "quality_gaps",
                     "regressions",
@@ -189,7 +196,7 @@ def verify_task(task_id: str, checks: list[Check], compact: bool = False) -> dic
 
 
 def audit_task(task_id: str, original_prompt: str) -> dict:
-    """Recheck scope and evidence. Supply the first prompt verbatim or the outline for unguarded tasks. Does not rerun tests."""
+    """Recheck scope and evidence. Use the original prompt, or the outline for legacy unguarded begin_task. Finalize guarded runs without rerunning tests."""
     from .evidence import get_verification_status
 
     state, _, lock = _lookup(task_id)
@@ -230,4 +237,8 @@ def audit_task(task_id: str, original_prompt: str) -> dict:
             }
         )
         result["verified"] = matches and data["verified"]
+        if state["guard_id"]:
+            result["verified"] = guard.finalize(
+                state["guard_id"], task_id, state["run_id"], result["verified"]
+            )
         return result

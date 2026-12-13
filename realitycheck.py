@@ -20,7 +20,7 @@ from rc_core.runner import (
     measure_performance,
     verify,
 )
-from rc_core.tasks import begin_task, verify_task
+from rc_core.tasks import audit_task, begin_prompt, begin_task, verify_task
 
 __all__ = [
     "Plan",
@@ -41,7 +41,8 @@ __all__ = [
 
 class TaskFile(Strict):
     url: str
-    outline: str
+    outline: str | None = None
+    prompt: str | None = None
     checks: list[Check]
 
 
@@ -102,8 +103,19 @@ def main():
             if args.validate or args.expect_sha256 is not None:
                 parser.error("--task is separate from plan preview and hash arguments")
             task = TaskFile.model_validate_json(args.plan.read_bytes())
-            key = begin_task(task.url, task.outline)["task_id"]
+            if (task.prompt is None) == (task.outline is None):
+                parser.error("Supply exactly one of prompt or outline")
+            task_info = (
+                begin_prompt(task.url, task.prompt)
+                if task.prompt is not None
+                else begin_task(task.url, task.outline)
+            )
+            key = task_info["task_id"]
             result = verify_task(key, task.checks)
+            audit = audit_task(
+                key, task.prompt if task.prompt is not None else task.outline
+            )
+            result.update(audit)
             for row in result["stages"]:
                 print(
                     f"{row['number']:02}  {row['status']:<12} {row['passed']}/{row['total']}"

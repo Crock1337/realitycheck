@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.0
+
+- Create a checklist from the original message with begin_prompt. Support nested criteria in numbered and bulleted requests, including quoted labels.
+- Require a final audit for guarded and prompt-based tasks. Migrate clients to check audit_required after verify_task and call audit_task with the original prompt.
+- Bind completion to the latest run and preserve the audit requirement across server restarts with local history enabled.
+- Accept prompt-based task files in the CLI and audit before returning success. Retain legacy numbered outlines.
+
 ## 2.3.0
 
 - Detect weak UI transition checks and support hidden elements.

@@ -88,7 +88,7 @@ async def demo(url):
         await client.initialize()
         tools = {t.name for t in (await client.list_tools()).tools}
         assert tools == set(
-            "audit_task task_status analyze_prompt begin_task verify_task list_runs verify get_verification_status compare_runs capture_screenshot generate_report check_responsive measure_performance verify_requirements dependency_status collect_console_errors".split()
+            "audit_task begin_prompt task_status analyze_prompt begin_task verify_task list_runs verify get_verification_status compare_runs capture_screenshot generate_report check_responsive measure_performance verify_requirements dependency_status collect_console_errors".split()
         ), tools
 
         async def call(name, **kwargs):
@@ -115,6 +115,16 @@ async def demo(url):
             "analyze_prompt", prompt="Build a website with a cart and checkout"
         )
         assert auto["active"]
+        source = "Check CLI and SQLite"
+        direct = await call("begin_prompt", url="local", prompt=source)
+        assert direct["criteria"] == {"1.1": "Check CLI", "2.1": "SQLite"}
+        partial_direct = await call("verify_task", task_id=direct["task_id"], checks=[])
+        assert partial_direct["pending"] == ["1.1", "2.1"]
+        assert not (
+            await call(
+                "audit_task", task_id=direct["task_id"], original_prompt="Check CLI"
+            )
+        )["scope_matches"]
         task = await call(
             "begin_task",
             url=url,

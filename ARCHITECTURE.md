@@ -56,7 +56,7 @@ The plugin bundles UserPromptSubmit and Stop commands from [guard.py](rc_core/gu
 
 ## Automatic scope and recovery
 
-Both the submit hook and analyze_prompt use the same deterministic parser in guard.py. Only the hook binds the generated outline. An unrelated prompt suspends the guard until the same session resumes it. A new guarded request supersedes that ticket.
+The submit hook, analyze_prompt, begin_prompt and the CLI share [contract.py](rc_core/contract.py). Only the hook binds the generated outline. An unrelated prompt suspends the guard until the same session resumes it. A new guarded request supersedes that ticket.
 
 With RC_HISTORY_DIR enabled, task_memory.py checkpoints task metadata and assertion digests in SQLite. After a cache miss, tasks.py loads metadata and requires matching test inputs before replay. A checkpoint never grants a passing verdict. Use one active writer per task. Compact responses reduce the returned data while preserving full browser execution. The standalone review.py reads Git changes independently and cannot affect verification.
 
@@ -70,4 +70,10 @@ Each completed local assertion writes a numbered JSON receipt. The evidence stor
 
 Numbered tasks apply [quality.py](rc_core/quality.py) before locking new assertions. Insufficient transition evidence stays pending without executing that check. Accepted checks run again on each attempt. Prior passing IDs survive checkpoints, and stages.py recomputes coverage and regressions from the current rows on every integrity read.
 
-The submit hook stores a normalized prompt digest alongside the outline digest. audit_task compares the caller's source with that digest, checks the ordered criterion IDs and labels, then reads the integrity-checked run. Legacy and unguarded tasks fall back to the outline. An audit cannot observe edits after a run or establish semantic equivalence. It never grants a new completion receipt.
+The submit hook stores a normalized prompt digest alongside the outline digest. audit_task compares the caller's source with that digest, checks the ordered criterion IDs and labels, then reads the integrity-checked run. Legacy unguarded begin_task calls fall back to the outline. An audit cannot observe edits after a run or establish semantic equivalence. Only a successful audit can complete a guarded run.
+
+## Run and task verdicts
+
+The stored evidence describes a run. verify_task returns checks_passed for that result and withholds verified on guarded or prompt-based tasks until audit_task. A new attempt clears prior completion before execution. The guard binds a successful audit to the current session nonce, task ID and run ID. It rechecks the evidence files at Stop. A stale audit cannot approve a replacement task. A mismatched audit on the current run revokes its completion.
+
+The hooks remain executable with the standard library. The parser stores no raw prompt separately. The generated outline, reports and client history can include text from the original request. Avoid sensitive data.
