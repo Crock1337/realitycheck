@@ -17,7 +17,12 @@ def verify(plan: Plan, expected_sha256: str | None = None):
     digest = plan.digest()
     if expected_sha256 is not None and expected_sha256 != digest:
         raise ValueError("Plan changed since preview. Review all requirements again.")
+    return run_checks(plan)
+
+
+def run_checks(plan, metadata=None):
     checklist = plan.checklist()
+    digest = plan.digest()
     run_id = uuid4().hex
     folder = new_folder(run_id)
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -67,6 +72,11 @@ def verify(plan: Plan, expected_sha256: str | None = None):
                     image=None,
                 )
             )
+    if metadata:
+        for row, meta in zip(rows, metadata, strict=True):
+            row.update(meta)
+            if meta["omitted"]:
+                row.update(status="UNVERIFIED", detail="No check submitted")
     return record(folder, rows, digest, run_id, started)
 
 

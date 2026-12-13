@@ -9,6 +9,7 @@ from threading import Lock
 
 from .dashboard import compare, report
 from .history import SQLiteHistory
+from .stages import summarize
 
 
 class RunStore:
@@ -107,7 +108,7 @@ def get_verification_status(run_id: str) -> dict:
     data["invalid_evidence"] = invalid
     data["passed"] = sum(row["status"] == "PASS" for row in data["results"])
     data["verified"] = data["passed"] == data["total"]
-    return data
+    return summarize(data)
 
 
 def _intact(run_id):

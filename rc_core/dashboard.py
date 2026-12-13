@@ -6,6 +6,8 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
+from .stages import summarize
+
 HEAD = """<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RealityCheck / Evidence</title>
@@ -25,7 +27,7 @@ b{font: bold 12px monospace;letter-spacing:.04em;color:#ffd078}.PASS{color:#80ea
 span{flex:1;min-width:145px;overflow-wrap:anywhere}img{display:block;width:100%;border-radius:8px;margin:12px 0}
 figure{margin:0;flex:1;min-width:min(270px,100%)}.grid{align-items:start}footer{margin-top:32px}
 @media(max-width:650px){input{width:100%}summary{gap:8px}summary span{order:3;flex-basis:100%}button{font-size:13px}}
-</style><header><strong><i>✓</i> RealityCheck</strong><small>LOCAL EVIDENCE &nbsp; / &nbsp; 1.2</small></header>"""
+</style><header><strong><i>✓</i> RealityCheck</strong><small>LOCAL EVIDENCE &nbsp; / &nbsp; 2.0</small></header>"""
 
 FILTER = """<p id="empty" hidden>No matching checks.</p><script>
 let filter='ALL';
@@ -59,11 +61,14 @@ def report(folder, rows, digest, run_id, started):
         results=rows,
         report=str(folder / "index.html"),
     )
+    summarize(data)
     (folder / "results.json").write_text(json.dumps(data, indent=2), encoding="utf8")
     body = (
         HEAD
         + f"<h1>{passed} of {len(rows)} verified</h1><p>{started} · Open a check for its evidence</p>"
     )
+    for stage in data.get("stages", []):
+        body += f"<p>Step {stage['number']} · {escape(stage['status'])} · {stage['passed']}/{stage['total']}</p>"
     body += f'<progress aria-label="Passed" value="{passed}" max="{len(rows)}"></progress><nav>'
     for s in ("ALL", "PASS", "FAIL", "UNVERIFIED"):
         count = sum(s == "ALL" or r["status"] == s for r in rows)

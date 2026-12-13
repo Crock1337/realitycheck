@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -61,7 +62,7 @@ def render(stage):
     destination = stage / "plugins/realitycheck"
     meta = dict(
         name="realitycheck",
-        version="1.2.0",
+        version="2.0.0",
         description="Verify local web requirements with Chromium and screenshot evidence.",
     )
     env = {
@@ -92,6 +93,18 @@ def render(stage):
                     **({"env": env} if env else {}),
                     "args": [str(ROOT / "realitycheck.py")],
                 }
+            }
+        },
+    )
+    command = shlex.join([sys.executable, str(ROOT / "rc_core/guard.py")])
+    write(
+        destination / "hooks/hooks.json",
+        {
+            "hooks": {
+                event: [
+                    {"hooks": [{"type": "command", "command": command, "timeout": 10}]}
+                ]
+                for event in ("UserPromptSubmit", "Stop")
             }
         },
     )

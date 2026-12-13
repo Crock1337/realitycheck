@@ -49,3 +49,7 @@ Source skills live in [skills](skills). The two clients require different manife
 ## Testing
 
 Run `python -m unittest -v` inside the prepared virtual environment. [Architecture tests](tests/test_architecture.py) isolate filesystem state and exercise failure cases. [Integration tests](tests/test_integration.py) use local fixtures, Chromium and a real stdio client. The [agent evaluation scenarios](CONTRIBUTING.md#agent-evaluation) still require live client sessions.
+
+## Numbered tasks
+
+The plugin bundles UserPromptSubmit and Stop commands from [guard.py](rc_core/guard.py). A session-scoped ticket links the original outline digest to one task ID. [tasks.py](rc_core/tasks.py) retains its criteria and accepted tests in memory. The runner reconstructs the whole checklist for every attempt. [stages.py](rc_core/stages.py) recomputes progress from evidence, including when status reads invalidate an image. The Stop command checks the completion receipt and images. This is workflow guidance on a trusted local machine. It cannot detect unrelated edits after the last verification. Run again after any change.

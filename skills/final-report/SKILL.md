@@ -3,6 +3,18 @@ name: final-report
 description: Summarize completed, failed and unverified requirements with links to local evidence.
 ---
 
+## Numbered tasks take priority
+
+When a RealityCheck guard_id is provided, call begin_task once with that guard_id, the trusted app URL and every numbered line verbatim, excluding the RC! marker. Do this before implementation. Map each returned ID to its actual outcome. The | character separates criteria. Show gaps before working. If one criterion contains several promises, test every observable effect in sequence or report it as unverified.
+
+Use verify_task with the original task_id. Example check for criterion 3.2:
+`{"requirement":"3.2","steps":[{"action":"text","selector":"output","value":"0"},{"action":"click","selector":"#add"},{"action":"text","selector":"output","value":"1"}]}`.
+Never substitute button visibility for working behavior. Leave unsupported checks empty. Preserve previously accepted assertions. Fix authorized defects, add missing checks and repeat verify_task with the same ID after each change. Stop repeating an unchanged failing approach. Do not perform destructive actions, use secrets or exceed permissions.
+
+Report every stage and pending ID in the user's language. Only a fresh verified result for that task after the final edit permits COMPLETE. Missing tools, unsupported criteria or blockers require INCOMPLETE and the specific reason. Never switch to a shorter task or ordinary verify to bypass a guard.
+
+## Standard plans
+
 Include all expected rows in order. Distinguish omitted checks from manual rows and failed assertions. Count missing indices only once because they already appear in unverified.
 
 Call generate_report with the run_id and read the result. Check the original requirement list for omissions. Count omitted requirements as unverified in the narrative and disclose why counts differ. Give a one-line verdict followed by a concise table of requirement, observed outcome, status and screenshot.

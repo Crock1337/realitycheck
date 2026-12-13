@@ -3,6 +3,18 @@ name: regression-check
 description: Determine whether a reported fix broke previously passing requirements.
 ---
 
+## Numbered tasks take priority
+
+When a RealityCheck guard_id is provided, call begin_task once with that guard_id, the trusted app URL and every numbered line verbatim, excluding the RC! marker. Do this before implementation. Map each returned ID to its actual outcome. The | character separates criteria. Show gaps before working. If one criterion contains several promises, test every observable effect in sequence or report it as unverified.
+
+Use verify_task with the original task_id. Example check for criterion 3.2:
+`{"requirement":"3.2","steps":[{"action":"text","selector":"output","value":"0"},{"action":"click","selector":"#add"},{"action":"text","selector":"output","value":"1"}]}`.
+Never substitute button visibility for working behavior. Leave unsupported checks empty. Preserve previously accepted assertions. Fix authorized defects, add missing checks and repeat verify_task with the same ID after each change. Stop repeating an unchanged failing approach. Do not perform destructive actions, use secrets or exceed permissions.
+
+Report every stage and pending ID in the user's language. Only a fresh verified result for that task after the final edit permits COMPLETE. Missing tools, unsupported criteria or blockers require INCOMPLETE and the specific reason. Never switch to a shorter task or ordinary verify to bypass a guard.
+
+## Standard plans
+
 Keep the reviewed expected list and pass the same expected_sha256 to both verify calls. If either plan changed, get a fresh baseline before comparing.
 
 Run verify before the authorized change. Save the run_id and hash. Make the change only within the approved task. Reset test data, run the exact plan again and call compare_runs with before and after. Report newly failing, newly verified and still unverified checks separately.

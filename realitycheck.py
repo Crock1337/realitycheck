@@ -13,13 +13,14 @@ from rc_core.evidence import (
     generate_report,
     get_verification_status,
 )
-from rc_core.models import Check, Plan, Step, verify_requirements
+from rc_core.models import Check, Plan, Step, Strict, verify_requirements
 from rc_core.runner import (
     check_responsive,
     dependency_status,
     measure_performance,
     verify,
 )
+from rc_core.tasks import begin_task, verify_task
 
 __all__ = [
     "Plan",
@@ -38,6 +39,12 @@ __all__ = [
 ]
 
 
+class TaskFile(Strict):
+    url: str
+    outline: str
+    checks: list[Check]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", nargs="?", type=Path)
@@ -45,15 +52,38 @@ def main():
         "--validate", action="store_true", help="Check a plan without opening Chromium"
     )
     parser.add_argument("--expect-sha256", help="Require the reviewed plan hash")
+    parser.add_argument(
+        "--task",
+        action="store_true",
+        help="Verify a numbered task file and print step outcomes",
+    )
     args = parser.parse_args()
     if not args.plan:
-        if args.validate or args.expect_sha256 is not None:
+        if args.task or args.validate or args.expect_sha256 is not None:
             parser.error("Provide a plan file")
         from rc_core.server import create_server
 
         create_server().run(transport="stdio")
         return 0
     try:
+        if args.task:
+            if args.validate or args.expect_sha256 is not None:
+                parser.error("--task is separate from plan preview and hash arguments")
+            task = TaskFile.model_validate_json(args.plan.read_bytes())
+            key = begin_task(task.url, task.outline)["task_id"]
+            result = verify_task(key, task.checks)
+            for row in result["stages"]:
+                print(
+                    f"{row['number']:02}  {row['status']:<12} {row['passed']}/{row['total']}"
+                )
+            verdict = "COMPLETE" if result["verified"] else "INCOMPLETE"
+            print(
+                f"{verdict}  {result['completed_steps']}/{len(result['stages'])} steps"
+            )
+            if result["pending"]:
+                print("Pending", ", ".join(result["pending"]))
+            print(result["report"])
+            return int(not result["verified"])
         plan = Plan.model_validate_json(args.plan.read_bytes())
     except OSError as exc:
         parser.error(str(exc))
@@ -65,6 +95,8 @@ def main():
                 )
             )
         )
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.expect_sha256 is not None and plan.digest() != args.expect_sha256:
         parser.error("Plan changed since preview. Review it again.")
     result = verify_requirements(plan) if args.validate else verify(plan)

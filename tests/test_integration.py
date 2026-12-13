@@ -87,7 +87,7 @@ async def demo(url):
         await client.initialize()
         tools = {t.name for t in (await client.list_tools()).tools}
         assert tools == set(
-            "list_runs verify get_verification_status compare_runs capture_screenshot generate_report check_responsive measure_performance verify_requirements dependency_status collect_console_errors".split()
+            "begin_task verify_task list_runs verify get_verification_status compare_runs capture_screenshot generate_report check_responsive measure_performance verify_requirements dependency_status collect_console_errors".split()
         ), tools
 
         async def call(name, **kwargs):
@@ -95,6 +95,60 @@ async def demo(url):
             assert not response.isError, response.content
             return json.loads(response.content[0].text)
 
+        task = await call(
+            "begin_task",
+            url=url,
+            outline="1. Title\n2. Empty\n3. Add | Count\n4. Clear | Layout\n5. Mobile\n6. Errors",
+        )
+
+        def test(key, action, selector="", value=""):
+            return dict(
+                requirement=key,
+                steps=[dict(action=action, selector=selector, value=value)],
+            )
+
+        checks20 = [
+            test("1.1", "visible", "h1"),
+            test("2.1", "text", "output", "0"),
+            test("3.1", "visible", "#add"),
+            test("4.1", "visible", "#clear"),
+        ]
+        partial = await call("verify_task", task_id=task["task_id"], checks=checks20)
+        assert not partial["verified"]
+        assert [s["status"] for s in partial["stages"]] == [
+            "DONE",
+            "DONE",
+            "PARTIAL",
+            "PARTIAL",
+            "SKIPPED",
+            "SKIPPED",
+        ], partial
+        assert partial["pending"] == ["3.2", "4.2", "5.1", "6.1"]
+        print("Six-step run", partial["stages"])
+        rest = [
+            dict(requirement="3.2", steps=add),
+            test("4.2", "fits"),
+            dict(test("5.1", "fits"), width=390),
+            test("6.1", "no_errors"),
+        ]
+        failed = await call("verify_task", task_id=task["task_id"], checks=rest)
+        assert failed["pending"] == ["5.1"]
+        assert failed["stages"][4]["status"] == "FAILED"
+        weakened = await client.call_tool(
+            "verify_task",
+            {"task_id": task["task_id"], "checks": [test("5.1", "visible", "body")]},
+        )
+        assert weakened.isError
+        App.fixed = True
+        try:
+            full = await call("verify_task", task_id=task["task_id"], checks=[])
+            assert (
+                full["verified"]
+                and full["completed_steps"] == 6
+                and not full["pending"]
+            )
+        finally:
+            App.fixed = False
         plan = dict(url=url, checks=checks)
         assert (await call("verify_requirements", plan=plan))["unverified"] == [4]
         assert (await call("dependency_status"))["chromium"] != "unavailable"
