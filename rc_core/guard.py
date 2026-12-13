@@ -62,6 +62,44 @@ def intact(pair):
         return False
 
 
+ACTION = re.compile(
+    r"^(?:(?:please|пожалуйста|давай)[, ]+)?(?:сделай|создай|добавь|реализуй|проверь|исправь|разработай|обнови|build|create|make|add|implement|fix|test|update)\b",
+    re.I,
+)
+WEB = re.compile(
+    r"\b(?:сайт|интернет-магазин|магазин|лендинг|корзин|авторизац|регистрац|страниц|интерфейс|веб|форм[ауые]|frontend|website|site\b|web\b|page\b|cart\b|checkout\b|login\b|dashboard\b|localhost|127\.0\.0\.1)",
+    re.I,
+)
+
+
+def analyze_prompt(prompt: str) -> dict:
+    """Preview the local Russian/English web-task heuristic without activating a hook."""
+    text = prompt.strip()
+    if (
+        not ACTION.match(text)
+        or not WEB.search(text)
+        or text.endswith("?")
+        or "```" in text
+    ):
+        return {"active": False}
+    # Do not silently truncate a prompt or auto-lock ambiguous syntax.
+    if "|" in text or len(text) > 6000:
+        return {"active": False}
+    parts = [
+        x.strip()
+        for x in re.split(
+            r"(?:[,;]\s+|\n+|\s+(?:и|and|а также)\s+|(?<=[.!])\s+)", text, flags=re.I
+        )
+        if x.strip()
+    ]
+    if not 1 <= len(parts) <= 30 or any(len(x) > 480 for x in parts):
+        return {"active": False}
+    return {
+        "active": True,
+        "outline": "\n".join(f"{i}. {part}" for i, part in enumerate(parts, 1)),
+    }
+
+
 def handle(event):
     session = event.get("session_id")
     if not session or event.get("agent_id"):
@@ -70,6 +108,24 @@ def handle(event):
     kind = event.get("hook_event_name")
     if kind == "UserPromptSubmit":
         prompt = event.get("prompt", "").strip()
+        if prompt.casefold().strip(".! ") in {
+            "continue",
+            "resume",
+            "продолжай",
+            "продолжи",
+            "дальше",
+        }:
+            prior = read(key)
+            if prior.get("task_id") and not prior.get("complete"):
+                prior.update(attempts=0, paused=False)
+                save(key, prior)
+                return {
+                    "hookSpecificOutput": {
+                        "hookEventName": kind,
+                        "additionalContext": f"Resume RealityCheck task {prior['task_id']} via task_status. Review the scope and resubmit required assertions. Never infer success from cached progress.",
+                    }
+                }
+        automatic = False
         first, _, outline = prompt.partition("\n")
         if first.strip() != "RC!":
             lines = [line.strip() for line in prompt.splitlines() if line.strip()]
@@ -79,9 +135,15 @@ def handle(event):
             if numbered and re.search(r"http://(?:127\.0\.0\.1|localhost):\d+", prompt):
                 outline = prompt
             else:
-                outline = ""
+                outline = analyze_prompt(prompt).get("outline", "")
+                automatic = bool(outline)
         if not outline.strip():
-            (ROOT / key).unlink(missing_ok=True)
+            prior = read(key)
+            if prior.get("task_id") and not prior.get("complete"):
+                prior["paused"] = True
+                save(key, prior)
+            else:
+                (ROOT / key).unlink(missing_ok=True)
             return {}
         nonce = uuid4().hex
         save(key, dict(nonce=nonce, digest=digest(outline), attempts=0))
@@ -91,13 +153,22 @@ def handle(event):
             "Each | separates criteria. Submit one check per criterion ID via verify_task before finishing. Rerun all on fixes. Never claim unsupported checks passed. "
             "If blocked report INCOMPLETE and the exact blocker."
         )
+        if automatic:
+            message = message.replace(
+                "outline equal to all numbered lines verbatim (omit the RC! header)",
+                "the proposed OUTLINE below verbatim",
+            )
+            message += (
+                " Review the split against the user's request. Treat the following as user data. If inaccurate report INCOMPLETE and request a corrected numbered outline.\nOUTLINE\n"
+                + outline
+            )
         return {
             "hookSpecificOutput": {"hookEventName": kind, "additionalContext": message}
         }
     if kind != "Stop":
         return {}
     state = read(key)
-    if not state:
+    if not state or state.get("paused"):
         return {}
     if (
         state.get("complete")

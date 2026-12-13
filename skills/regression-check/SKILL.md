@@ -3,9 +3,13 @@ name: regression-check
 description: Determine whether a reported fix broke previously passing requirements.
 ---
 
-## Numbered tasks take priority
+## Guarded tasks take priority
 
-When a RealityCheck guard_id is provided, call begin_task once with that guard_id, the trusted app URL and every numbered line verbatim, excluding the RC! marker. Do this before implementation. Map each returned ID to its actual outcome. The | character separates criteria. Show gaps before working. If one criterion contains several promises, test every observable effect in sequence or report it as unverified.
+For an automatic OUTLINE, compare every proposed line with the original request. Use the generated numbered lines verbatim. If the split loses meaning or scope, report INCOMPLETE and request a corrected numbered outline.
+
+For a resumed task, call task_status with its existing task_id. Resubmit the exact original checks for all IDs in resubmit. If they are unavailable, report the gap. Never infer completion from a checkpoint. Use compact=true for intermediate verify_task calls and inspect the final evidence before reporting.
+
+For a new task with a RealityCheck guard_id, call begin_task once with that guard_id, the trusted app URL and every numbered line verbatim, excluding the RC! marker. Do this before implementation. Map each returned ID to its actual outcome. The | character separates criteria. Show gaps before working. If one criterion contains several promises, test every observable effect in sequence or report it as unverified.
 
 Use verify_task with the original task_id. Example check for criterion 3.2:
 `{"requirement":"3.2","steps":[{"action":"text","selector":"output","value":"0"},{"action":"click","selector":"#add"},{"action":"text","selector":"output","value":"1"}]}`.

@@ -57,7 +57,39 @@ def main():
         action="store_true",
         help="Verify a numbered task file and print step outcomes",
     )
+    parser.add_argument(
+        "--review-changes",
+        action="store_true",
+        help="Review tracked additions in the current Git project",
+    )
+    parser.add_argument(
+        "--analyze", metavar="PROMPT", help="Preview automatic task detection"
+    )
     args = parser.parse_args()
+    if args.review_changes or args.analyze is not None:
+        if (
+            args.plan
+            or args.validate
+            or args.task
+            or args.expect_sha256
+            or (args.review_changes and args.analyze is not None)
+        ):
+            parser.error("Use one preview command at a time")
+        if args.review_changes:
+            import subprocess
+
+            from rc_core.review import review
+
+            try:
+                info = review(Path.cwd())
+            except (OSError, subprocess.CalledProcessError):
+                parser.error("Review requires Git and a repository with a HEAD commit")
+        else:
+            from rc_core.guard import analyze_prompt
+
+            info = analyze_prompt(args.analyze)
+        print(json.dumps(info, indent=2, ensure_ascii=False))
+        return 0
     if not args.plan:
         if args.task or args.validate or args.expect_sha256 is not None:
             parser.error("Provide a plan file")
