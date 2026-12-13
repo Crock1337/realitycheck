@@ -42,6 +42,7 @@ class App(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         page = b"""<!doctype html><style>
         body{font:24px system-ui;margin:10%;background:#151e31;color:white}
@@ -167,7 +168,7 @@ async def demo(url):
             test("6.1", "no_errors"),
         ]
         failed = await call("verify_task", task_id=task["task_id"], checks=rest)
-        assert failed["pending"] == ["5.1"]
+        assert failed["pending"] == ["5.1"], failed["results"]
         assert failed["stages"][4]["status"] == "FAILED"
         weakened = await client.call_tool(
             "verify_task",
@@ -181,7 +182,7 @@ async def demo(url):
                 full["verified"]
                 and full["completed_steps"] == 6
                 and not full["pending"]
-            )
+            ), [row for row in full["results"] if row["status"] != "PASS"]
         finally:
             App.fixed = False
         plan = dict(url=url, checks=checks)
