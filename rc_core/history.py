@@ -59,6 +59,25 @@ class SQLiteHistory:
         for i, item in enumerate(rows, 1):
             if not isinstance(item, dict):
                 raise ValueError("Invalid history row")
+            if item.get("kind") in ("cli", "api", "sqlite"):
+                if (
+                    item.get("image") is not None
+                    or item.get("receipt") not in (None, f"{i}.json")
+                    or item.get("status") not in ("PASS", "FAIL", "UNVERIFIED")
+                    or (
+                        item.get("status") == "PASS"
+                        and (
+                            not item.get("receipt")
+                            or not re.fullmatch(
+                                "[0-9a-f]{64}", item.get("receipt_sha256") or ""
+                            )
+                        )
+                    )
+                ):
+                    raise ValueError("Invalid local receipt")
+                continue
+            if item.get("receipt") is not None:
+                raise ValueError("Unexpected receipt")
             if item.get("status") == "PASS" and (
                 item.get("image") != f"{i}.png"
                 or not re.fullmatch("[0-9a-f]{64}", item.get("image_sha256") or "")

@@ -83,8 +83,12 @@ def record(folder, rows, digest, run_id, started):
     for row in rows:
         name = row["image"]
         row["image_sha256"] = checksum(folder / name) if name else None
-        if row["status"] == "PASS" and not row["image_sha256"]:
-            row.update(status="UNVERIFIED", detail="No screenshot recorded")
+        if row.get("receipt"):
+            row["receipt_sha256"] = checksum(folder / row["receipt"])
+        if row["status"] == "PASS" and not (
+            row["image_sha256"] or row.get("receipt_sha256")
+        ):
+            row.update(status="UNVERIFIED", detail="No evidence recorded")
     data = report(folder, rows, digest, run_id, started)
     _store.put(data)
     return data
@@ -96,14 +100,13 @@ def get_verification_status(run_id: str) -> dict:
     folder = Path(data["report"]).parent
     invalid = []
     for index, row in enumerate(data["results"], 1):
-        if row["image"] and (
-            not row["image_sha256"]
-            or checksum(folder / row["image"]) != row["image_sha256"]
-        ):
+        name = row.get("receipt") or row["image"]
+        expected = row.get("receipt_sha256") or row["image_sha256"]
+        if name and (not expected or checksum(folder / name) != expected):
             invalid.append(index)
             row.update(
                 status="UNVERIFIED",
-                detail="Screenshot missing or changed. Rerun this plan.",
+                detail="Evidence missing or changed. Rerun this plan.",
             )
     data["invalid_evidence"] = invalid
     data["passed"] = sum(row["status"] == "PASS" for row in data["results"])

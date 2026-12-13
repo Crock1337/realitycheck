@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0
+
+- Mix browser steps, GET contracts, SQLite counts and named command assertions in one task.
+- Add JSON receipts with integrity checks and load Chromium only for browser steps.
+- Preserve existing browser plan hashes and bind fixture-based checks to their configuration.
+
 ## 2.1.0
 
 - Recognize common Russian and English web requests and preview the checklist with --analyze.

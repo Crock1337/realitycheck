@@ -62,12 +62,12 @@ def render(stage):
     destination = stage / "plugins/realitycheck"
     meta = dict(
         name="realitycheck",
-        version="2.1.0",
-        description="Verify local web requirements with Chromium and screenshot evidence.",
+        version="2.2.0",
+        description="Verify local browser, HTTP API, SQLite and CLI requirements.",
     )
     env = {
         key: os.environ[key]
-        for key in ("RC_CHROMIUM", "RC_HISTORY_DIR")
+        for key in ("RC_CHROMIUM", "RC_HISTORY_DIR", "RC_FIXTURES")
         if os.getenv(key)
     }
     if "RC_HISTORY_DIR" in env and not Path(env["RC_HISTORY_DIR"]).is_absolute():

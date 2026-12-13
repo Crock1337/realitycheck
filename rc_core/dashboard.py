@@ -27,7 +27,7 @@ b{font: bold 12px monospace;letter-spacing:.04em;color:#ffd078}.PASS{color:#80ea
 span{flex:1;min-width:145px;overflow-wrap:anywhere}img{display:block;width:100%;border-radius:8px;margin:12px 0}
 figure{margin:0;flex:1;min-width:min(270px,100%)}.grid{align-items:start}footer{margin-top:32px}
 @media(max-width:650px){input{width:100%}summary{gap:8px}summary span{order:3;flex-basis:100%}button{font-size:13px}}
-</style><header><strong><i>✓</i> RealityCheck</strong><small>LOCAL EVIDENCE &nbsp; / &nbsp; 2.1</small></header>"""
+</style><header><strong><i>✓</i> RealityCheck</strong><small>LOCAL EVIDENCE &nbsp; / &nbsp; 2.2</small></header>"""
 
 FILTER = """<p id="empty" hidden>No matching checks.</p><script>
 let filter='ALL';
@@ -77,10 +77,13 @@ def report(folder, rows, digest, run_id, started):
     for i, r in enumerate(rows, 1):
         status = r["status"]
         m = r["metrics"]
-        body += f'<details data-status="{status}"><summary><small>{i:02}</small><b class="{status}">{status}</b><span>{escape(r["requirement"])}</span><small>{r["width"]} px</small></summary>'
+        label = escape(r.get("kind") or str(r["width"]) + " px")
+        body += f'<details data-status="{status}"><summary><small>{i:02}</small><b class="{status}">{status}</b><span>{escape(r["requirement"])}</span><small>{label}</small></summary>'
         body += f"<p>{escape(r['detail'])}</p>"
         if m.get("load_ms") is not None:
             body += f"<small>Load {m['load_ms']} ms · Errors {m['errors']} · Blocked HTTP requests {m['blocked']}</small>"
+        if r.get("receipt"):
+            body += f'<a href="{i}.json">JSON evidence</a>'
         if r["image"]:
             body += (
                 f'<img loading="lazy" src="{r["image"]}" alt="Check {i} screenshot">'
@@ -150,7 +153,10 @@ def compare(before, after):
             if count is None
             else f"{count:,} changed pixels"
         )
-        body += f'<details><summary><b>{a["status"]} → {b["status"]}</b><span>{escape(a["requirement"])}</span><small>{a["width"]} px</small></summary><p>{note}</p><div class="grid">{images}</div></details>'
+        if a.get("kind"):
+            note = "Local assertion · " + escape(b["detail"])
+        label = escape(a.get("kind") or str(a["width"]) + " px")
+        body += f'<details><summary><b>{a["status"]} → {b["status"]}</b><span>{escape(a["requirement"])}</span><small>{label}</small></summary><p>{note}</p><div class="grid">{images}</div></details>'
     path = folder / f"compare-{before['run_id']}.html"
     path.write_text(body + "</html>", encoding="utf8")
     return dict(
