@@ -77,3 +77,7 @@ The submit hook stores a normalized prompt digest alongside the outline digest. 
 The stored evidence describes a run. verify_task returns checks_passed for that result and withholds verified on guarded or prompt-based tasks until audit_task. A new attempt clears prior completion before execution. The guard binds a successful audit to the current session nonce, task ID and run ID. It rechecks the evidence files at Stop. A stale audit cannot approve a replacement task. A mismatched audit on the current run revokes its completion.
 
 The hooks remain executable with the standard library. The parser stores no raw prompt separately. The generated outline, reports and client history can include text from the original request. Avoid sensitive data.
+
+## Evidence matching
+
+[matching.py](rc_core/matching.py) compares explicit viewport and monetary constraints against the proposed check. The plan preview and runner use the same predicate. Numbered tasks apply it to the frozen criterion before assertion locking and then apply the UI transition rules. A mismatch skips execution and remains UNVERIFIED. The runner still checks exact browser text and measures actual overflow for accepted tests.

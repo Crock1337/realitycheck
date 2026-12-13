@@ -2,6 +2,8 @@
 
 import re
 
+from .matching import mismatch
+
 TRANSITION = re.compile(
     r"\b(?:increments?|decrements?|resets?|toggles?|increases?|decreases?|"
     r"opens?|closes?|shows?|hides?|changes?)\b|"
@@ -34,6 +36,9 @@ def direction_matches(text, previous, value):
 def gap(text, check):
     if not check or not check.has_assertion:
         return None
+    reason = mismatch(text, check)
+    if reason:
+        return reason
     explicit = INTERACTION.search(text)
     if not explicit and not (TRANSITION.search(text) and RESULT.search(text)):
         return None

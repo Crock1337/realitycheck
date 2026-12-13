@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.0
+
+- Require matching viewport widths and post-action fit assertions for recognized layout requirements.
+- Check expected amounts, currencies and explicit two-click requirements before accepting browser evidence.
+- Surface inadequate assertions in plan previews and task quality gaps. Allow stronger replacements without losing the task.
+- Add regression tests for a broken cart and a mobile overflow.
+
 ## 3.0.0
 
 - Create a checklist from the original message with begin_prompt. Support nested criteria in numbered and bulleted requests, including quoted labels.

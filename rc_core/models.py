@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .local import Api, Command, Database
+from .matching import mismatch
 
 
 class Strict(BaseModel):
@@ -145,10 +146,18 @@ class Plan(Strict):
 def verify_requirements(plan: Plan) -> dict:
     """Validate a checklist without executing the page. Identify missing assertions."""
     rows = plan.checklist()
+    gaps = {
+        i: reason
+        for i, (c, _) in enumerate(rows, 1)
+        if (reason := mismatch(c.requirement, c))
+    }
     return dict(
         plan_sha256=plan.digest(),
         requirements=[c.requirement for c, _ in rows],
         widths=[c.width for c, _ in rows],
         missing=[i for i, (_, missing) in enumerate(rows, 1) if missing],
-        unverified=[i for i, (c, _) in enumerate(rows, 1) if not c.has_assertion],
+        quality_gaps={str(k): v for k, v in gaps.items()},
+        unverified=[
+            i for i, (c, _) in enumerate(rows, 1) if not c.has_assertion or i in gaps
+        ],
     )

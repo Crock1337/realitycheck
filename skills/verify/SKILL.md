@@ -3,6 +3,10 @@ name: verify
 description: Verify local web, API, SQLite and CLI work against the original acceptance criteria using RealityCheck. Use before claiming UI work is done or when asked to prove a fix.
 ---
 
+## Match the requested evidence
+
+Use the specified viewport width. For horizontal fit, run fits after the last interaction. For a displayed price or total, replay the requested actions and use text on the actual output with the expected amount and currency. An element being visible cannot establish its value. Inspect quality_gaps before execution and after each run. Correct inadequate assertions before they lock.
+
 ## Guarded tasks take priority
 
 Keep the original prompt available. For an interaction, assert the same selector immediately before and after the action using changed text or a hidden/visible transition. A quality_gaps entry means the proposed test was too weak to lock. Strengthen that criterion and rerun. Preserve all accepted tests and fix regressions.
