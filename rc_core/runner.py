@@ -100,6 +100,8 @@ def run_checks(plan, metadata=None):
     if metadata:
         for row, meta in zip(rows, metadata, strict=True):
             row.update(meta)
+            if meta.get("quality_gap"):
+                row.update(status="UNVERIFIED", detail=meta["quality_gap"])
             if meta["omitted"]:
                 row.update(status="UNVERIFIED", detail="No check submitted")
     return record(folder, rows, digest, run_id, started)

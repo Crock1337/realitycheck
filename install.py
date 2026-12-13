@@ -62,7 +62,7 @@ def render(stage):
     destination = stage / "plugins/realitycheck"
     meta = dict(
         name="realitycheck",
-        version="2.2.0",
+        version="2.3.0",
         description="Verify local browser, HTTP API, SQLite and CLI requirements.",
     )
     env = {

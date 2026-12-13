@@ -8,6 +8,27 @@ A local acceptance testing plugin for **Claude Code** and **Codex CLI**. Verify 
 
 [Architecture](ARCHITECTURE.md) · [Install](#install) · [Run the demo](#run-the-demo) · [Skills](#skills) · [MCP reference](#mcp-reference) · [Limitations](#limits-and-privacy)
 
+## 2.3 · Catch weak checks and regressions
+
+“Clicking Add increments the count” needs evidence that the value changed. In a numbered task a visibility check alone leaves that criterion UNVERIFIED. Submit a stronger test for the same ID.
+
+```json
+{"requirement":"1.1","steps":[
+  {"action":"text","selector":"output","value":"0"},
+  {"action":"click","selector":"#add"},
+  {"action":"text","selector":"output","value":"1"}
+]}
+```
+
+- **quality_gaps** explains which proposed checks were too weak. They can be replaced before locking. Accepted assertions stay locked even when execution fails.
+- **coverage_percent** counts passing criteria divided by all criteria, including skipped ones. Two finished steps and two half-finished steps out of six can mean four of eight criteria passed, or 50%.
+- **regressions** lists IDs that passed on the previous attempt and no longer pass, including lost evidence. Fix the cause and rerun the task.
+- **audit_task** compares the supplied original prompt with the submit hook digest and checks the latest recorded scope and evidence. Include RC! when used. For unguarded tasks supply the numbered outline. After code changes run verify_task again before auditing.
+
+The transition rule recognizes selected English and Russian action phrases. It looks for different text or a hidden/visible transition on the same selector around the last action. For simple integer changes it also checks direction when specified. It cannot determine whether the agent chose the right selector or whether the checklist captured every intent. Standard unguarded verify plans do not use this rule.
+
+Run `--review-changes` to flag possible empty functions, fixed promise results and placeholder messages in tracked additions. Inspect each match manually. The scan is advisory and independent of the test verdict.
+
 ## 2.2 · Verify the UI and backend together
 
 Try “Проверь API, SQLite, CLI и заголовок страницы”. Supply the local app URL, expected outcomes and approved fixture names. Use one `local` assertion or browser steps per check in verify or verify_task. Missing checks stay pending. Every retry runs the whole checklist.
@@ -180,6 +201,7 @@ Each requirement starts in a fresh browser context. Server data persists. Use CS
 | Action | Inputs and meaning |
 | --- | --- |
 | click, fill | Selector and, for fill, a nonempty value. End with a separate assertion. |
+| hidden | Selector must be hidden or absent. Pair with visible or text to prove a transition. |
 | visible, text | Selector and, for text, exact trimmed visible text as value. |
 | fits | Horizontal document overflow only. |
 | json | Standalone check on a JSON GET URL. Selector is the top-level key. Value is a JSON scalar encoded as a string, e.g. `"0"` for number zero. |
@@ -193,6 +215,7 @@ The server uses stdio. Running `.venv/bin/python realitycheck.py` without a plan
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
+| audit_task | task_id, original_prompt | Compare scope and recheck stored evidence without rerunning tests |
 | begin_task | url, outline, optional guard_id from the submit hook | Frozen task ID and criterion IDs |
 | analyze_prompt | prompt | Preview automatic scope without binding a task |
 | task_status | task_id | Original criteria, pending IDs and checks to resubmit |

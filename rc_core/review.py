@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 MARKERS = re.compile(
-    r"\b(?:TODO|FIXME|NotImplementedError)\b|\b(?:unimplemented|todo)!|^\s*(?:pass|\.\.\.)\s*(?:#.*)?$"
+    r"""(?i)\b(?:coming soon|not implemented|заглушка|TODO|FIXME|NotImplementedError|NotImplementedException|PLACEHOLDER|STUB)\b|\b(?:unimplemented|todo)!|^\s*(?:pass|\.\.\.)\s*(?:#.*)?$|^\s*(?:async\s+)?function\s+\w+\([^)]*\)\s*\{\s*\}\s*$|^\s*(?:return\s+)?Promise\.resolve\(\s*(?:true|false|null)\s*\)"""
 )
 HINTS = {
     "pyproject.toml": "Inspect the configured Python test runner",

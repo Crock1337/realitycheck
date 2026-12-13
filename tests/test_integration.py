@@ -42,6 +42,7 @@ class App(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         page = b"""<!doctype html><style>
         body{font:24px system-ui;margin:10%;background:#151e31;color:white}
@@ -87,7 +88,7 @@ async def demo(url):
         await client.initialize()
         tools = {t.name for t in (await client.list_tools()).tools}
         assert tools == set(
-            "task_status analyze_prompt begin_task verify_task list_runs verify get_verification_status compare_runs capture_screenshot generate_report check_responsive measure_performance verify_requirements dependency_status collect_console_errors".split()
+            "audit_task task_status analyze_prompt begin_task verify_task list_runs verify get_verification_status compare_runs capture_screenshot generate_report check_responsive measure_performance verify_requirements dependency_status collect_console_errors".split()
         ), tools
 
         async def call(name, **kwargs):
@@ -139,6 +140,16 @@ async def demo(url):
             "verify_task", task_id=task["task_id"], checks=[], compact=True
         )
         assert "results" not in compact and compact["pending"] == partial["pending"]
+        audit = await call(
+            "audit_task",
+            task_id=task["task_id"],
+            original_prompt="1. Title\n2. Empty\n3. Add | Count\n4. Clear | Layout\n5. Mobile\n6. Errors",
+        )
+        assert (
+            audit["scope_matches"]
+            and audit["coverage_percent"] == 50
+            and not audit["verified"]
+        )
         assert not partial["verified"]
         assert [s["status"] for s in partial["stages"]] == [
             "DONE",
@@ -157,7 +168,7 @@ async def demo(url):
             test("6.1", "no_errors"),
         ]
         failed = await call("verify_task", task_id=task["task_id"], checks=rest)
-        assert failed["pending"] == ["5.1"]
+        assert failed["pending"] == ["5.1"], failed["results"]
         assert failed["stages"][4]["status"] == "FAILED"
         weakened = await client.call_tool(
             "verify_task",
@@ -171,7 +182,7 @@ async def demo(url):
                 full["verified"]
                 and full["completed_steps"] == 6
                 and not full["pending"]
-            )
+            ), [row for row in full["results"] if row["status"] != "PASS"]
         finally:
             App.fixed = False
         plan = dict(url=url, checks=checks)

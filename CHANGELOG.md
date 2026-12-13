@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0
+
+- Detect weak UI transition checks and support hidden elements.
+- Report criterion coverage, quality gaps and regressions across attempts.
+- Add audit_task to check prompt identity and recorded evidence.
+- Extend advisory review for possible placeholder implementations.
+
 ## 2.2.0
 
 - Mix browser steps, GET contracts, SQLite counts and named command assertions in one task.

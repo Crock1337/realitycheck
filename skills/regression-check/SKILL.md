@@ -5,6 +5,10 @@ description: Determine whether a reported fix broke previously passing requireme
 
 ## Guarded tasks take priority
 
+Keep the original prompt available. For an interaction, assert the same selector immediately before and after the action using changed text or a hidden/visible transition. A quality_gaps entry means the proposed test was too weak to lock. Strengthen that criterion and rerun. Preserve all accepted tests and fix regressions.
+
+After the final run call audit_task with task_id and original_prompt, including the RC! header if present. For an unguarded task supply the original numbered outline. Require scope_matches and verified. Report coverage_percent as the share of passing criteria alongside pending IDs and regressions. Check whether the outline actually covers the user's intent. An exact prompt match alone cannot prove this.
+
 For an automatic OUTLINE, compare every proposed line with the original request. Use the generated numbered lines verbatim. If the split loses meaning or scope, report INCOMPLETE and request a corrected numbered outline.
 
 For a resumed task, call task_status with its existing task_id. Resubmit the exact original checks for all IDs in resubmit. If they are unavailable, report the gap. Never infer completion from a checkpoint. Use compact=true for intermediate verify_task calls and inspect the final evidence before reporting.

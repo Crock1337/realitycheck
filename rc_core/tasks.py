@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from . import guard
 from .models import Check, Plan
+from .quality import gap
 from .runner import run_checks
 from .task_memory import checkpoint
 
@@ -35,13 +36,13 @@ def begin_task(url: str, outline: str, guard_id: str | None = None) -> dict:
     Plan(url=url, checks=[Check(requirement="URL validation")])
     key = uuid4().hex
     with _lock:
-        if guard_id:
-            guard.update(guard_id, outline, key)
+        original = guard.update(guard_id, outline, key) if guard_id else None
         if len(_tasks) >= 50:
             _tasks.pop(next(iter(_tasks)))
         state = dict(
             url=url,
             outline=outline,
+            prompt_sha256=original,
             guard_id=guard_id,
             hashes={},
             pending=list(items),
@@ -102,6 +103,8 @@ def verify_task(task_id: str, checks: list[Check], compact: bool = False) -> dic
                 "Resubmit original checks after restart: " + ", ".join(sorted(missing))
             )
         rows = []
+        weak = set()
+        previous = state.get("passed_ids", [])
         metadata = []
         for key, text in items.items():
             c = supplied.get(key) or locked.get(key)
@@ -113,6 +116,10 @@ def verify_task(task_id: str, checks: list[Check], compact: bool = False) -> dic
                 raise ValueError(
                     "Fixture configuration changed. Review the task again."
                 )
+            reason = gap(text, c)
+            if reason:
+                weak.add(key)
+                c = None
             rows.append(
                 Check(
                     requirement=f"{key} {text}",
@@ -121,7 +128,14 @@ def verify_task(task_id: str, checks: list[Check], compact: bool = False) -> dic
                     local=c.local if c else None,
                 )
             )
-            metadata.append(dict(criterion=key, omitted=c is None))
+            metadata.append(
+                dict(
+                    criterion=key,
+                    omitted=c is None and not reason,
+                    quality_gap=reason,
+                    previous_pass=key in previous,
+                )
+            )
         seen = {}
         for check in rows:
             if check.has_assertion:
@@ -135,7 +149,11 @@ def verify_task(task_id: str, checks: list[Check], compact: bool = False) -> dic
                 seen[signature] = check.requirement
         plan = Plan(url=url, checks=rows)
         locked.update(
-            {k: v.model_copy(deep=True) for k, v in supplied.items() if v.has_assertion}
+            {
+                k: v.model_copy(deep=True)
+                for k, v in supplied.items()
+                if v.has_assertion and k not in weak
+            }
         )
         state.update(
             hashes={k: v.assertion_digest() for k, v in locked.items()},
@@ -144,7 +162,11 @@ def verify_task(task_id: str, checks: list[Check], compact: bool = False) -> dic
         )
         checkpoint(task_id, state)
         data = run_checks(plan, metadata)
-        state.update(pending=list(data["pending"]), run_id=data["run_id"])
+        state.update(
+            pending=list(data["pending"]),
+            run_id=data["run_id"],
+            passed_ids=[k for k in items if k not in data["pending"]],
+        )
         checkpoint(task_id, state)
         if ticket:
             guard.update(ticket, outline, task_id, data)
@@ -157,7 +179,55 @@ def verify_task(task_id: str, checks: list[Check], compact: bool = False) -> dic
                     "stages",
                     "completed_steps",
                     "pending",
+                    "quality_gaps",
+                    "regressions",
+                    "coverage_percent",
                     "report",
                 )
             }
         return data
+
+
+def audit_task(task_id: str, original_prompt: str) -> dict:
+    """Recheck scope and evidence. Supply the first prompt verbatim or the outline for unguarded tasks. Does not rerun tests."""
+    from .evidence import get_verification_status
+
+    state, _, lock = _lookup(task_id)
+    with lock:
+        expected = state.get("prompt_sha256")
+        items = parse(state["outline"])
+        matches = guard.digest(original_prompt) == (
+            expected or guard.digest(state["outline"])
+        )
+        result = dict(
+            task_id=task_id,
+            scope_matches=matches,
+            scope_source="prompt" if expected else "outline",
+            verified=False,
+            pending=list(items),
+            coverage_percent=0,
+            run_id=state["run_id"],
+            criteria=items,
+        )
+        if not state["run_id"]:
+            return result
+        data = get_verification_status(state["run_id"])
+        if [(r.get("criterion"), r["requirement"]) for r in data["results"]] != [
+            (k, f"{k} {v}") for k, v in items.items()
+        ]:
+            raise ValueError("Recorded scope mismatch")
+        result.update(
+            {
+                k: data[k]
+                for k in (
+                    "pending",
+                    "regressions",
+                    "quality_gaps",
+                    "coverage_percent",
+                    "invalid_evidence",
+                    "report",
+                )
+            }
+        )
+        result["verified"] = matches and data["verified"]
+        return result

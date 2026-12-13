@@ -26,6 +26,17 @@ def summarize(data):
             dict(number=number, status=status, passed=passed, total=len(items))
         )
     data.update(
+        coverage_percent=round(
+            100 * sum(row["status"] == "PASS" for row in rows) / len(rows), 2
+        ),
+        quality_gaps={
+            r["criterion"]: r["quality_gap"] for r in rows if r.get("quality_gap")
+        },
+        regressions=[
+            r["criterion"]
+            for r in rows
+            if r.get("previous_pass") and r["status"] != "PASS"
+        ],
         stages=stages,
         completed_steps=sum(s["status"] == "DONE" for s in stages),
         pending=[r["criterion"] for r in rows if r["status"] != "PASS"],

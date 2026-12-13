@@ -55,6 +55,7 @@ def update(ticket, outline, task_id, result=None):
         else []
     )
     save(key, state)
+    return state.get("prompt_sha256")
 
 
 def intact(pair):
@@ -149,11 +150,19 @@ def handle(event):
                 (ROOT / key).unlink(missing_ok=True)
             return {}
         nonce = uuid4().hex
-        save(key, dict(nonce=nonce, digest=digest(outline), attempts=0))
+        save(
+            key,
+            dict(
+                nonce=nonce,
+                digest=digest(outline),
+                prompt_sha256=digest(prompt),
+                attempts=0,
+            ),
+        )
         message = (
             f"RealityCheck strict mode. Call begin_task with guard_id={key}.{nonce}, "
             "outline equal to all numbered lines verbatim (omit the RC! header) and the trusted local app URL (use url=local for SQLite/CLI only). "
-            "Each | separates criteria. Submit one check per criterion ID via verify_task before finishing. Rerun all on fixes. Never claim unsupported checks passed. "
+            "Each | separates criteria. Submit one check per criterion ID via verify_task before finishing. Rerun all on fixes. Resolve quality_gaps with before/after checks. Call audit_task with the original prompt before claiming completion. Never claim unsupported checks passed. "
             "If blocked report INCOMPLETE and the exact blocker."
         )
         if automatic:
