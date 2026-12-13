@@ -87,7 +87,7 @@ async def demo(url):
         await client.initialize()
         tools = {t.name for t in (await client.list_tools()).tools}
         assert tools == set(
-            "begin_task verify_task list_runs verify get_verification_status compare_runs capture_screenshot generate_report check_responsive measure_performance verify_requirements dependency_status collect_console_errors".split()
+            "task_status analyze_prompt begin_task verify_task list_runs verify get_verification_status compare_runs capture_screenshot generate_report check_responsive measure_performance verify_requirements dependency_status collect_console_errors".split()
         ), tools
 
         async def call(name, **kwargs):
@@ -95,6 +95,10 @@ async def demo(url):
             assert not response.isError, response.content
             return json.loads(response.content[0].text)
 
+        auto = await call(
+            "analyze_prompt", prompt="Build a website with a cart and checkout"
+        )
+        assert auto["active"]
         task = await call(
             "begin_task",
             url=url,
@@ -114,6 +118,12 @@ async def demo(url):
             test("4.1", "visible", "#clear"),
         ]
         partial = await call("verify_task", task_id=task["task_id"], checks=checks20)
+        restored = await call("task_status", task_id=task["task_id"])
+        assert restored["pending"] == partial["pending"]
+        compact = await call(
+            "verify_task", task_id=task["task_id"], checks=[], compact=True
+        )
+        assert "results" not in compact and compact["pending"] == partial["pending"]
         assert not partial["verified"]
         assert [s["status"] for s in partial["stages"]] == [
             "DONE",

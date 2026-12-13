@@ -12,9 +12,10 @@ from .evidence import (
     get_verification_status,
     list_runs,
 )
+from .guard import analyze_prompt
 from .models import verify_requirements
 from .runner import check_responsive, dependency_status, measure_performance, verify
-from .tasks import begin_task, verify_task
+from .tasks import begin_task, task_status, verify_task
 
 
 def create_server():
@@ -30,6 +31,8 @@ def create_server():
         server.tool()(run)
 
     for fn in (
+        task_status,
+        analyze_prompt,
         begin_task,
         verify_task,
         verify,

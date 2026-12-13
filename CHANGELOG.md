@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.0
+
+- Recognize common Russian and English web requests and preview the checklist with --analyze.
+- Resume paused tasks and optionally restore checkpoints after MCP restarts.
+- Add analyze_prompt, task_status, compact verification and advisory --review-changes.
+
 ## 2.0.0
 
 - Add guarded numbered tasks, locked checks, partial and skipped statuses and terminal reports.

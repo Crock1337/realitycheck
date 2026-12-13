@@ -8,6 +8,23 @@ A local acceptance testing plugin for **Claude Code** and **Codex CLI**. Turn a 
 
 [Architecture](ARCHITECTURE.md) · [Install](#install) · [Run the demo](#run-the-demo) · [Skills](#skills) · [MCP reference](#mcp-reference) · [Limitations](#limits-and-privacy)
 
+## 2.1 · Start with an ordinary web request
+
+With trusted hooks enabled, try “Сделай интернет-магазин с регистрацией, корзиной, оплатой, админкой, красивым дизайном и мобильной адаптацией.” The local parser proposes six numbered lines. Review the split before implementation. A vague goal such as beautiful design needs a human decision or measurable criteria.
+
+```sh
+python realitycheck.py --analyze "Build a website with login, cart and checkout"
+python realitycheck.py --review-changes
+```
+
+The preview leaves session state untouched. Auto mode recognizes common Russian and English commands and splits punctuation and conjunctions. It can miss requests or split related words. Questions ending in a question mark, fenced code and pipes skip automatic parsing. For precise scope use the numbered format below.
+
+Run the optional review in a Git checkout. It flags possible placeholders on tracked lines added since HEAD and suggests checks based on project files. It excludes untracked files and runs no suggested commands. Review hints cannot mark a task complete.
+
+### Resume a task
+
+Say `продолжай` or `continue` in the same client session to resume a paused task. By default the server keeps up to 50 tasks in memory. For restart recovery, set an absolute, project-specific `RC_HISTORY_DIR` during installation. Keep the task ID and original test inputs available. The optional tasks.sqlite3 contains the URL, outline, progress, guard reference and assertion hashes. After a server restart, call task_status and resubmit the original checks for every ID in resubmit. Changed checks are rejected. If the originals are lost, disclose the gap and start a fresh reviewed task. A new client session needs a new guard.
+
 ## 2.0 · Finish every step
 
 For local web tasks, submit one numbered instruction per line in Claude Code or Codex CLI. Use a vertical bar to separate independently testable parts. Use the explicit RC! marker when the URL is already known.
@@ -22,7 +39,7 @@ RC!
 6. Keep the console free of errors
 ```
 
-With trusted plugin hooks enabled, a fully numbered multiline prompt containing an HTTP localhost or 127.0.0.1 URL with an explicit port also activates this workflow without RC!. Other prompts do not trigger the stop guard. Only use disposable local fixtures. The app and hooks must run under the same local user.
+With trusted plugin hooks enabled, a fully numbered multiline prompt containing an HTTP localhost or 127.0.0.1 URL with an explicit port also activates this workflow without RC!. Only use disposable local fixtures. The app and hooks must run under the same local user.
 
 The submit hook binds the exact numbered text to the turn. The agent calls begin_task and receives criterion IDs. In verify_task, the requirement field is an ID such as 3.2. Every retry replays earlier assertions. Fix the app and send checks only for outstanding gaps, or send an empty list to repeat. A changed assertion, a duplicate test reused for two outcomes or a shortened guarded outline is rejected. To correct an erroneous test, start a new reviewed prompt and disclose the change.
 
@@ -34,7 +51,7 @@ The submit hook binds the exact numbered text to the turn. The agent calls begin
 | FAILED | At least one failure and no passes |
 | UNVERIFIED | Checks lack usable evidence and none passed |
 
-The Stop hook requests further work up to **three times per prompt** while incomplete. It cannot force a model to continue, override permissions or guarantee that the chosen assertions capture the meaning of every sentence. A new prompt replaces the previous guard. On a real blocker, report INCOMPLETE and the missing evidence. An active task lives in the current server process (last 50 tasks). After a restart, submit the original prompt again. SQLite stores past results, not active tasks. Guard state under ~/.cache/realitycheck/guards contains a prompt digest, pending IDs and screenshot references. Reports contain criterion text. Keep sensitive data out of prompts and screenshots.
+The Stop hook requests further work up to **three times per prompt** while incomplete. It cannot force a model to continue, override permissions or guarantee that the chosen assertions capture the meaning of every sentence. A new guarded request replaces the previous guard. Unrelated questions pause unfinished tasks. On a real blocker, report INCOMPLETE and the missing evidence. Guard state under ~/.cache/realitycheck/guards contains a prompt digest, pending IDs and screenshot references. Reports contain criterion text. Keep sensitive data out of prompts and screenshots.
 
 ### Terminal only
 
@@ -143,7 +160,9 @@ The server uses stdio. Running `.venv/bin/python realitycheck.py` without a plan
 | Tool | Arguments | Result |
 | --- | --- | --- |
 | begin_task | url, outline, optional guard_id from the submit hook | Frozen task ID and criterion IDs |
-| verify_task | task_id, checks | Full rerun, stages, pending IDs, evidence |
+| analyze_prompt | prompt | Preview automatic scope without binding a task |
+| task_status | task_id | Original criteria, pending IDs and checks to resubmit |
+| verify_task | task_id, checks, optional compact | Full rerun with optional shorter response |
 | verify_requirements | plan | Checklist, missing assertions and plan hash |
 | verify | plan, optional expected_sha256 | Run ID, verdicts and report path |
 | check_responsive | url, optional widths | Defaults to 390, 768 and 1280 |

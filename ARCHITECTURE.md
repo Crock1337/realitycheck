@@ -53,3 +53,9 @@ Run `python -m unittest -v` inside the prepared virtual environment. [Architectu
 ## Numbered tasks
 
 The plugin bundles UserPromptSubmit and Stop commands from [guard.py](rc_core/guard.py). A session-scoped ticket links the original outline digest to one task ID. [tasks.py](rc_core/tasks.py) retains its criteria and accepted tests in memory. The runner reconstructs the whole checklist for every attempt. [stages.py](rc_core/stages.py) recomputes progress from evidence, including when status reads invalidate an image. The Stop command checks the completion receipt and images. This is workflow guidance on a trusted local machine. It cannot detect unrelated edits after the last verification. Run again after any change.
+
+## Automatic scope and recovery
+
+Both the submit hook and analyze_prompt use the same deterministic parser in guard.py. Only the hook binds the generated outline. An unrelated prompt suspends the guard until the same session resumes it. A new guarded request supersedes that ticket.
+
+With RC_HISTORY_DIR enabled, task_memory.py checkpoints task metadata and assertion digests in SQLite. After a cache miss, tasks.py loads metadata and requires matching test inputs before replay. A checkpoint never grants a passing verdict. Use one active writer per task. Compact responses reduce the returned data while preserving full browser execution. The standalone review.py reads Git changes independently and cannot affect verification.
