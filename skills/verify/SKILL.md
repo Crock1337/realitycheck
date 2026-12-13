@@ -3,6 +3,18 @@ name: verify
 description: Verify a local web app against the original acceptance criteria using RealityCheck. Use before claiming UI work is done or when asked to prove a fix.
 ---
 
+## Numbered tasks take priority
+
+When a RealityCheck guard_id is provided, call begin_task once with that guard_id, the trusted app URL and every numbered line verbatim, excluding the RC! marker. Do this before implementation. Map each returned ID to its actual outcome. The | character separates criteria. Show gaps before working. If one criterion contains several promises, test every observable effect in sequence or report it as unverified.
+
+Use verify_task with the original task_id. Example check for criterion 3.2:
+`{"requirement":"3.2","steps":[{"action":"text","selector":"output","value":"0"},{"action":"click","selector":"#add"},{"action":"text","selector":"output","value":"1"}]}`.
+Never substitute button visibility for working behavior. Leave unsupported checks empty. Preserve previously accepted assertions. Fix authorized defects, add missing checks and repeat verify_task with the same ID after each change. Stop repeating an unchanged failing approach. Do not perform destructive actions, use secrets or exceed permissions.
+
+Report every stage and pending ID in the user's language. Only a fresh verified result for that task after the final edit permits COMPLETE. Missing tools, unsupported criteria or blockers require INCOMPLETE and the specific reason. Never switch to a shorter task or ordinary verify to bypass a guard.
+
+## Standard plans
+
 Use plan.expected for the reviewed requirement and width pairs. Preserve the exact titles. Pass the plan_sha256 returned by verify_requirements as expected_sha256 alongside plan in verify. If the hash differs, stop and disclose the change.
 
 1. Turn the original request into a numbered checklist in the user's language. Preserve every requirement, including manual ones. Compare against the original before running.

@@ -1,0 +1,10 @@
+{
+  "url": "http://127.0.0.1:3000/",
+  "outline": "1. Title visible\n2. Empty cart\n3. Add button visible | Count increments\n4. Clear visible | Clear resets count\n5. Fit on mobile\n6. No console errors",
+  "checks": [
+    {"requirement":"1.1","steps":[{"action":"visible","selector":"h1"}]},
+    {"requirement":"2.1","steps":[{"action":"text","selector":"output","value":"0"}]},
+    {"requirement":"3.1","steps":[{"action":"visible","selector":"#add"}]},
+    {"requirement":"4.1","steps":[{"action":"visible","selector":"#clear"}]}
+  ]
+}

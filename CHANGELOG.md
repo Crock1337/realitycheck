@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0
+
+- Add guarded numbered tasks, locked checks, partial and skipped statuses and terminal reports.
+- Include UserPromptSubmit and Stop hooks for Claude Code and Codex CLI.
+- Preserve the existing CLI and plan-based MCP tools.
+
 ## 1.2.0
 
 - Check supplied tests against an optional independent list of requirement and viewport pairs.

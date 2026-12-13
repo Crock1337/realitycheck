@@ -8,6 +8,38 @@ A local acceptance testing plugin for **Claude Code** and **Codex CLI**. Turn a 
 
 [Architecture](ARCHITECTURE.md) · [Install](#install) · [Run the demo](#run-the-demo) · [Skills](#skills) · [MCP reference](#mcp-reference) · [Limitations](#limits-and-privacy)
 
+## 2.0 · Finish every step
+
+For local web tasks, submit one numbered instruction per line in Claude Code or Codex CLI. Use a vertical bar to separate independently testable parts. Use the explicit RC! marker when the URL is already known.
+
+```text
+RC!
+1. Show the cart title at http://127.0.0.1:3000/
+2. Start with an empty cart
+3. Show Add | Increment the count on click
+4. Show Clear | Reset the count on click
+5. Fit the page at 390 px
+6. Keep the console free of errors
+```
+
+With trusted plugin hooks enabled, a fully numbered multiline prompt containing an HTTP localhost or 127.0.0.1 URL with an explicit port also activates this workflow without RC!. Other prompts do not trigger the stop guard. Only use disposable local fixtures. The app and hooks must run under the same local user.
+
+The submit hook binds the exact numbered text to the turn. The agent calls begin_task and receives criterion IDs. In verify_task, the requirement field is an ID such as 3.2. Every retry replays earlier assertions. Fix the app and send checks only for outstanding gaps, or send an empty list to repeat. A changed assertion, a duplicate test reused for two outcomes or a shortened guarded outline is rejected. To correct an erroneous test, start a new reviewed prompt and disclose the change.
+
+| Stage | Meaning |
+| --- | --- |
+| DONE | All listed criteria passed |
+| PARTIAL | Some passed and some remain |
+| SKIPPED | No checks were supplied |
+| FAILED | At least one failure and no passes |
+| UNVERIFIED | Checks lack usable evidence and none passed |
+
+The Stop hook requests further work up to **three times per prompt** while incomplete. It cannot force a model to continue, override permissions or guarantee that the chosen assertions capture the meaning of every sentence. A new prompt replaces the previous guard. On a real blocker, report INCOMPLETE and the missing evidence. An active task lives in the current server process (last 50 tasks). After a restart, submit the original prompt again. SQLite stores past results, not active tasks. Guard state under ~/.cache/realitycheck/guards contains a prompt digest, pending IDs and screenshot references. Reports contain criterion text. Keep sensitive data out of prompts and screenshots.
+
+### Terminal only
+
+Run `.venv/bin/python realitycheck.py --task examples/six-steps.json` against a running fixture matching the selectors. The example omits four of eight criteria intentionally. It prints progress for each step and exits 1 until everything passes. Exit 0 means all supplied criteria passed. Invalid input exits 2. This standalone command has no client hooks. Run `.venv/bin/python -m unittest -v` to exercise the six-step scenario with the bundled disposable server.
+
 ## Install
 
 Use Python 3.11+ with venv and a recent Claude Code or Codex CLI supporting plugins. Run from a terminal.
@@ -110,6 +142,8 @@ The server uses stdio. Running `.venv/bin/python realitycheck.py` without a plan
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
+| begin_task | url, outline, optional guard_id from the submit hook | Frozen task ID and criterion IDs |
+| verify_task | task_id, checks | Full rerun, stages, pending IDs, evidence |
 | verify_requirements | plan | Checklist, missing assertions and plan hash |
 | verify | plan, optional expected_sha256 | Run ID, verdicts and report path |
 | check_responsive | url, optional widths | Defaults to 390, 768 and 1280 |
