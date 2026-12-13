@@ -44,10 +44,11 @@ def main():
     parser.add_argument(
         "--validate", action="store_true", help="Check a plan without opening Chromium"
     )
+    parser.add_argument("--expect-sha256", help="Require the reviewed plan hash")
     args = parser.parse_args()
     if not args.plan:
-        if args.validate:
-            parser.error("--validate requires a plan")
+        if args.validate or args.expect_sha256 is not None:
+            parser.error("Provide a plan file")
         from rc_core.server import create_server
 
         create_server().run(transport="stdio")
@@ -64,6 +65,8 @@ def main():
                 )
             )
         )
+    if args.expect_sha256 is not None and plan.digest() != args.expect_sha256:
+        parser.error("Plan changed since preview. Review it again.")
     result = verify_requirements(plan) if args.validate else verify(plan)
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return (

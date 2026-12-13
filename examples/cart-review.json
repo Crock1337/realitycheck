@@ -1,0 +1,11 @@
+{
+  "url": "http://127.0.0.1:3000/",
+  "expected": [
+    {"requirement": "Cart fits", "width": 390},
+    {"requirement": "Cart fits", "width": 1280},
+    {"requirement": "Export orders"}
+  ],
+  "checks": [
+    {"requirement": "Cart fits", "width": 1280, "steps": [{"action": "fits"}]}
+  ]
+}

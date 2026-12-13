@@ -3,6 +3,8 @@ name: regression-check
 description: Determine whether a reported fix broke previously passing requirements.
 ---
 
+Keep the reviewed expected list and pass the same expected_sha256 to both verify calls. If either plan changed, get a fresh baseline before comparing.
+
 Run verify before the authorized change. Save the run_id and hash. Make the change only within the approved task. Reset test data, run the exact plan again and call compare_runs with before and after. Report newly failing, newly verified and still unverified checks separately.
 
 If hashes differ, describe added, removed or modified criteria and rerun a common plan. If either run is unavailable, disclose the missing baseline. Never silently substitute a later baseline.

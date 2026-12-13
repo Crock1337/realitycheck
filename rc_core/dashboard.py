@@ -25,7 +25,7 @@ b{font: bold 12px monospace;letter-spacing:.04em;color:#ffd078}.PASS{color:#80ea
 span{flex:1;min-width:145px;overflow-wrap:anywhere}img{display:block;width:100%;border-radius:8px;margin:12px 0}
 figure{margin:0;flex:1;min-width:min(270px,100%)}.grid{align-items:start}footer{margin-top:32px}
 @media(max-width:650px){input{width:100%}summary{gap:8px}summary span{order:3;flex-basis:100%}button{font-size:13px}}
-</style><header><strong><i>✓</i> RealityCheck</strong><small>LOCAL EVIDENCE &nbsp; / &nbsp; 1.1</small></header>"""
+</style><header><strong><i>✓</i> RealityCheck</strong><small>LOCAL EVIDENCE &nbsp; / &nbsp; 1.2</small></header>"""
 
 FILTER = """<p id="empty" hidden>No matching checks.</p><script>
 let filter='ALL';

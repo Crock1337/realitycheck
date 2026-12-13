@@ -9,24 +9,34 @@ from playwright.sync_api import sync_playwright
 
 from .browser import single
 from .evidence import new_folder, record
-from .models import Check, Plan, Step, verify_requirements
+from .models import Check, Plan, Step
 
 
-def verify(plan: Plan):
+def verify(plan: Plan, expected_sha256: str | None = None):
     """Run a reviewed plan on a trusted local test app. Returns fresh evidence paths."""
+    digest = plan.digest()
+    if expected_sha256 is not None and expected_sha256 != digest:
+        raise ValueError("Plan changed since preview. Review all requirements again.")
+    checklist = plan.checklist()
     run_id = uuid4().hex
     folder = new_folder(run_id)
-    digest = verify_requirements(plan)["plan_sha256"]
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     rows = []
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=os.getenv("RC_CHROMIUM"))
-            for i, c in enumerate(plan.checks):
+            for i, (c, missing) in enumerate(checklist):
                 metrics = dict(load_ms=None, errors=0, blocked=0)
                 shot = folder / f"{i + 1}.png"
                 try:
-                    status, detail = single(browser, plan.url, c, shot, metrics)
+                    if missing:
+                        status, detail = (
+                            "UNVERIFIED",
+                            "No check supplied for this requirement and width",
+                        )
+                        metrics = {}
+                    else:
+                        status, detail = single(browser, plan.url, c, shot, metrics)
                 except Exception as exc:
                     status, detail = (
                         "UNVERIFIED",
@@ -44,13 +54,15 @@ def verify(plan: Plan):
                 )
             browser.close()
     except Exception as exc:
-        for c in plan.checks[len(rows) :]:
+        for c, missing in checklist[len(rows) :]:
             rows.append(
                 dict(
                     requirement=c.requirement,
                     width=c.width,
                     status="UNVERIFIED",
-                    detail=f"{type(exc).__name__}: check Chromium installation",
+                    detail="No check supplied for this requirement and width"
+                    if missing
+                    else f"{type(exc).__name__}: check Chromium installation",
                     metrics={},
                     image=None,
                 )

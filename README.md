@@ -53,6 +53,22 @@ Claude Code also offers `/realitycheck:verify`. In Codex choose the verify skill
 | Compare | [regression-check](skills/regression-check/SKILL.md) · [visual-diff](skills/visual-diff/SKILL.md) | Regressions, image pairs and changed pixels |
 | Deliver | [evidence](skills/evidence/SKILL.md) · [final-report](skills/final-report/SKILL.md) | Screenshot paths, JSON and interactive HTML |
 
+## Catch missing requirements before a run
+
+Try the [incomplete cart plan](examples/cart-review.json) with no running app:
+
+```bash
+.venv/bin/python realitycheck.py --validate examples/cart-review.json
+```
+
+The sample expects the cart to fit at 390 and 1280 px and asks for order export. Only desktop has a check. The preview returns `missing: [1, 3]` and exits 1. Even if the desktop passes, the other two rows remain UNVERIFIED in HTML and JSON.
+
+1. Write the optional `expected` list from the original request **before** drafting tests. Each entry has a requirement and optional width (default 1280). Review it for omissions. The tool cannot discover requirements missing from both lists.
+2. Add checks using the same titles and widths. Each pair is unique. Checks outside the reviewed list are rejected. Empty steps mark manual work. Preview indices start at 1 in expected order.
+3. Keep the preview's plan_sha256. Run `.venv/bin/python realitycheck.py plan.json --expect-sha256 HASH` with that value. A changed plan stops before Chromium opens. On MCP pass expected_sha256 alongside plan to verify.
+
+The hash identifies the normalized plan, not the app build. Existing plans without expected retain their original hashes.
+
 ## Run without a model
 
 Save this as plan.json. Adapt selectors and expectations to your own test app.
@@ -95,7 +111,7 @@ The server uses stdio. Running `.venv/bin/python realitycheck.py` without a plan
 | Tool | Arguments | Result |
 | --- | --- | --- |
 | verify_requirements | plan | Checklist, missing assertions and plan hash |
-| verify | plan | Run ID, verdicts and report path |
+| verify | plan, optional expected_sha256 | Run ID, verdicts and report path |
 | check_responsive | url, optional widths | Defaults to 390, 768 and 1280 |
 | measure_performance | url | Three samples and median when all succeed |
 | collect_console_errors | run_id | Counts per check, without console text |
