@@ -2,10 +2,13 @@
 
 import hashlib
 import json
+import os
 from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .local import Api, Command, Database
 
 
 class Strict(BaseModel):
@@ -53,11 +56,34 @@ class Target(Strict):
 
 
 class Check(Target):
+    local: Api | Database | Command | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+
+    @model_validator(mode="after")
+    def one_kind(self):
+        if self.local and (self.steps or self.width != 1280):
+            raise ValueError("Local checks cannot have browser steps or custom widths")
+        return self
+
     steps: list[Step] = Field(default_factory=list, max_length=20)
+
+    def fixture_digest(self):
+        if isinstance(self.local, (Database, Command)):
+            return hashlib.sha256(os.getenv("RC_FIXTURES", "").encode()).hexdigest()
+        return ""
+
+    def assertion_digest(self):
+        payload = self.model_dump_json(exclude_none=True) + self.fixture_digest()
+        return hashlib.sha256(payload.encode()).hexdigest()
 
     @property
     def has_assertion(self):
-        return bool(self.steps) and self.steps[-1].action not in ("click", "fill")
+        return (
+            self.local is not None
+            or bool(self.steps)
+            and self.steps[-1].action not in ("click", "fill")
+        )
 
 
 class Plan(Strict):
@@ -69,7 +95,10 @@ class Plan(Strict):
     @model_validator(mode="after")
     def local(self):
         u = urlsplit(self.url)
-        if (
+        if self.url == "local":
+            if any(c.steps or isinstance(c.local, Api) for c in self.checks):
+                raise ValueError("Browser and API checks require a local HTTP URL")
+        elif (
             u.scheme != "http"
             or u.hostname not in ("localhost", "127.0.0.1")
             or not u.port
@@ -106,7 +135,9 @@ class Plan(Strict):
         ]
 
     def digest(self):
-        serialized = self.model_dump_json(exclude_none=True)
+        serialized = self.model_dump_json(exclude_none=True) + "".join(
+            c.fixture_digest() for c in self.checks
+        )
         return hashlib.sha256(serialized.encode()).hexdigest()
 
 

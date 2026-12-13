@@ -95,6 +95,21 @@ async def demo(url):
             assert not response.isError, response.content
             return json.loads(response.content[0].text)
 
+        backend = await call(
+            "verify",
+            plan=dict(
+                url=url,
+                checks=[
+                    dict(
+                        requirement="API count",
+                        local=dict(
+                            kind="api", path="/api", status=200, fields={"count": 0}
+                        ),
+                    )
+                ],
+            ),
+        )
+        assert backend["verified"] and backend["results"][0]["receipt"] == "1.json"
         auto = await call(
             "analyze_prompt", prompt="Build a website with a cart and checkout"
         )

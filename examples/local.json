@@ -1,0 +1,8 @@
+{
+  "url": "local",
+  "outline": "1. Check the empty orders table\n2. Print the summary",
+  "checks": [
+    {"requirement": "1.1", "local": {"kind": "sqlite", "fixture": "shop", "table": "orders", "count": 0}},
+    {"requirement": "2.1", "local": {"kind": "cli", "fixture": "summary", "exit_code": 0, "stdout": "Empty"}}
+  ]
+}

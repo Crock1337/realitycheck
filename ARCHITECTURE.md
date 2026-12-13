@@ -59,3 +59,9 @@ The plugin bundles UserPromptSubmit and Stop commands from [guard.py](rc_core/gu
 Both the submit hook and analyze_prompt use the same deterministic parser in guard.py. Only the hook binds the generated outline. An unrelated prompt suspends the guard until the same session resumes it. A new guarded request supersedes that ticket.
 
 With RC_HISTORY_DIR enabled, task_memory.py checkpoints task metadata and assertion digests in SQLite. After a cache miss, tasks.py loads metadata and requires matching test inputs before replay. A checkpoint never grants a passing verdict. Use one active writer per task. Compact responses reduce the returned data while preserving full browser execution. The standalone review.py reads Git changes independently and cannot affect verification.
+
+## Local checks
+
+A check carries browser steps or one typed local specification. The runner dispatches API, SQLite and CLI assertions to [local.py](rc_core/local.py) in checklist order. Only browser steps need a Playwright session. SQLite and CLI resolve names through the environment provided by the operator. The fixture configuration digest participates in plan and task identity. Browser-only plans omit the optional local field for compatibility.
+
+Each completed local assertion writes a numbered JSON receipt. The evidence store indexes its digest. Status reads and Stop validate the corresponding receipt or screenshot. A failed comparison yields FAIL. Missing configuration, timeouts and unavailable evidence leave the row UNVERIFIED. Reports compare local verdicts without pixel analysis.

@@ -1,5 +1,6 @@
 """Keep the original numbered scope independent from agent-supplied checks."""
 
+import json
 import re
 from threading import Lock
 from uuid import uuid4
@@ -29,7 +30,7 @@ def parse(outline):
 
 
 def begin_task(url: str, outline: str, guard_id: str | None = None) -> dict:
-    """Freeze every numbered line. Separate independently verifiable criteria with |."""
+    """Use url="local" for CLI/SQLite only. Freeze every numbered line. Separate independently verifiable criteria with |."""
     items = parse(outline)
     Plan(url=url, checks=[Check(requirement="URL validation")])
     key = uuid4().hex
@@ -92,10 +93,7 @@ def verify_task(task_id: str, checks: list[Check], compact: bool = False) -> dic
             key = c.requirement
             if key not in items or key in supplied:
                 raise ValueError("Unknown or duplicate criterion " + key)
-            if (
-                key in state["hashes"]
-                and guard.digest(c.model_dump_json()) != state["hashes"][key]
-            ):
+            if key in state["hashes"] and c.assertion_digest() != state["hashes"][key]:
                 raise ValueError("Cannot change an existing assertion for " + key)
             supplied[key] = c
         missing = set(state["hashes"]) - locked.keys() - supplied.keys()
@@ -107,18 +105,29 @@ def verify_task(task_id: str, checks: list[Check], compact: bool = False) -> dic
         metadata = []
         for key, text in items.items():
             c = supplied.get(key) or locked.get(key)
+            if (
+                c
+                and key in state["hashes"]
+                and c.assertion_digest() != state["hashes"][key]
+            ):
+                raise ValueError(
+                    "Fixture configuration changed. Review the task again."
+                )
             rows.append(
                 Check(
                     requirement=f"{key} {text}",
                     width=c.width if c else 1280,
                     steps=c.steps if c else [],
+                    local=c.local if c else None,
                 )
             )
             metadata.append(dict(criterion=key, omitted=c is None))
         seen = {}
         for check in rows:
             if check.has_assertion:
-                signature = check.model_dump_json(exclude={"requirement"})
+                signature = json.dumps(
+                    check.model_dump(exclude={"requirement"}), sort_keys=True
+                )
                 if signature in seen:
                     raise ValueError(
                         f"Identical evidence for {seen[signature]} and {check.requirement}. Test each outcome separately."
@@ -129,7 +138,7 @@ def verify_task(task_id: str, checks: list[Check], compact: bool = False) -> dic
             {k: v.model_copy(deep=True) for k, v in supplied.items() if v.has_assertion}
         )
         state.update(
-            hashes={k: guard.digest(v.model_dump_json()) for k, v in locked.items()},
+            hashes={k: v.assertion_digest() for k, v in locked.items()},
             pending=list(items),
             run_id=None,
         )

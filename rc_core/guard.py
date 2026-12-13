@@ -45,7 +45,10 @@ def update(ticket, outline, task_id, result=None):
     state["pending"] = result["pending"] if result else ["verification pending"]
     state["images"] = (
         [
-            [str(Path(result["report"]).with_name(r["image"])), r["image_sha256"]]
+            [
+                str(Path(result["report"]).with_name(r.get("receipt") or r["image"])),
+                r.get("receipt_sha256") or r["image_sha256"],
+            ]
             for r in result["results"]
         ]
         if state["complete"]
@@ -67,13 +70,13 @@ ACTION = re.compile(
     re.I,
 )
 WEB = re.compile(
-    r"\b(?:сайт|интернет-магазин|магазин|лендинг|корзин|авторизац|регистрац|страниц|интерфейс|веб|форм[ауые]|frontend|website|site\b|web\b|page\b|cart\b|checkout\b|login\b|dashboard\b|localhost|127\.0\.0\.1)",
+    r"\b(?:сайт|интернет-магазин|магазин|лендинг|корзин|авторизац|регистрац|страниц|интерфейс|веб|форм[ауые]|api\b|sqlite\b|cli\b|бэкенд|backend|frontend|website|site\b|web\b|page\b|cart\b|checkout\b|login\b|dashboard\b|localhost|127\.0\.0\.1)",
     re.I,
 )
 
 
 def analyze_prompt(prompt: str) -> dict:
-    """Preview the local Russian/English web-task heuristic without activating a hook."""
+    """Preview the local Russian/English task heuristic without activating a hook."""
     text = prompt.strip()
     if (
         not ACTION.match(text)
@@ -149,7 +152,7 @@ def handle(event):
         save(key, dict(nonce=nonce, digest=digest(outline), attempts=0))
         message = (
             f"RealityCheck strict mode. Call begin_task with guard_id={key}.{nonce}, "
-            "outline equal to all numbered lines verbatim (omit the RC! header) and the trusted local app URL. "
+            "outline equal to all numbered lines verbatim (omit the RC! header) and the trusted local app URL (use url=local for SQLite/CLI only). "
             "Each | separates criteria. Submit one check per criterion ID via verify_task before finishing. Rerun all on fixes. Never claim unsupported checks passed. "
             "If blocked report INCOMPLETE and the exact blocker."
         )

@@ -1,6 +1,8 @@
 """Execute plans and record runs independently of the calling client."""
 
+import json
 import os
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from importlib.metadata import version
 from uuid import uuid4
@@ -9,6 +11,7 @@ from playwright.sync_api import sync_playwright
 
 from .browser import single
 from .evidence import new_folder, record
+from .local import execute
 from .models import Check, Plan, Step
 
 
@@ -27,51 +30,73 @@ def run_checks(plan, metadata=None):
     folder = new_folder(run_id)
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     rows = []
-    try:
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch(executable_path=os.getenv("RC_CHROMIUM"))
-            for i, (c, missing) in enumerate(checklist):
-                metrics = dict(load_ms=None, errors=0, blocked=0)
-                shot = folder / f"{i + 1}.png"
-                try:
-                    if missing:
-                        status, detail = (
-                            "UNVERIFIED",
-                            "No check supplied for this requirement and width",
-                        )
-                        metrics = {}
-                    else:
-                        status, detail = single(browser, plan.url, c, shot, metrics)
-                except Exception as exc:
-                    status, detail = (
-                        "UNVERIFIED",
-                        f"{type(exc).__name__}: check URL, selector and browser",
-                    )
-                rows.append(
-                    dict(
-                        requirement=c.requirement,
-                        width=c.width,
-                        status=status,
-                        detail=detail,
-                        metrics=metrics,
-                        image=shot.name if shot.exists() else None,
-                    )
-                )
-            browser.close()
-    except Exception as exc:
-        for c, missing in checklist[len(rows) :]:
-            rows.append(
-                dict(
-                    requirement=c.requirement,
-                    width=c.width,
-                    status="UNVERIFIED",
-                    detail="No check supplied for this requirement and width"
-                    if missing
-                    else f"{type(exc).__name__}: check Chromium installation",
-                    metrics={},
-                    image=None,
-                )
+    with ExitStack() as resources:
+        browser = None
+        for i, (c, missing) in enumerate(checklist, 1):
+            row = dict(
+                requirement=c.requirement,
+                width=c.width,
+                status="UNVERIFIED",
+                detail="No check supplied for this requirement and width",
+                metrics={},
+                image=None,
             )
+            rows.append(row)
+            if missing:
+                continue
+            if c.local:
+                row["kind"] = c.local.kind
+                try:
+                    passed, metrics = execute(plan.url, c.local)
+                    receipt = folder / f"{i}.json"
+                    status = "PASS" if passed else "FAIL"
+                    receipt.write_text(
+                        json.dumps(
+                            dict(
+                                run_id=run_id,
+                                plan_sha256=digest,
+                                index=i,
+                                kind=c.local.kind,
+                                status=status,
+                                metrics=metrics,
+                            )
+                        ),
+                        encoding="utf8",
+                    )
+                    row.update(
+                        receipt=receipt.name,
+                        status=status,
+                        metrics=metrics,
+                        detail=f"{c.local.kind} · {metrics}",
+                    )
+                except Exception as exc:
+                    row.update(
+                        detail=f"{type(exc).__name__} · Check local fixture, timeout and input limits"
+                    )
+                continue
+            if not c.steps:
+                row.update(detail="No assertion supplied")
+                continue
+            shot = folder / f"{i}.png"
+            try:
+                if browser is None:
+                    pw = resources.enter_context(sync_playwright())
+                    browser = pw.chromium.launch(
+                        executable_path=os.getenv("RC_CHROMIUM")
+                    )
+                    resources.callback(browser.close)
+                metrics = dict(load_ms=None, errors=0, blocked=0)
+                status, detail = single(browser, plan.url, c, shot, metrics)
+                row.update(
+                    status=status,
+                    detail=detail,
+                    metrics=metrics,
+                    image=shot.name if shot.exists() else None,
+                )
+            except Exception as exc:
+                row.update(
+                    detail=f"{type(exc).__name__}: check URL, selector and browser"
+                )
     if metadata:
         for row, meta in zip(rows, metadata, strict=True):
             row.update(meta)

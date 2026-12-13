@@ -2,11 +2,45 @@
 
 **Your AI says it’s done. Make it prove it.**
 
-A local acceptance testing plugin for **Claude Code** and **Codex CLI**. Turn a feature request into a checklist, run it in Chromium and open a report with screenshots for each tested requirement.
+A local acceptance testing plugin for **Claude Code** and **Codex CLI**. Verify browser behavior, local GET endpoints, SQLite row counts and named CLI commands in a single checklist. Inspect screenshots and JSON receipts for each run.
 
 ![Cart demo showing the two failures fixed and typography pending](demo.svg)
 
 [Architecture](ARCHITECTURE.md) · [Install](#install) · [Run the demo](#run-the-demo) · [Skills](#skills) · [MCP reference](#mcp-reference) · [Limitations](#limits-and-privacy)
+
+## 2.2 · Verify the UI and backend together
+
+Try “Проверь API, SQLite, CLI и заголовок страницы”. Supply the local app URL, expected outcomes and approved fixture names. Use one `local` assertion or browser steps per check in verify or verify_task. Missing checks stay pending. Every retry runs the whole checklist.
+
+| Kind | Example local assertion | What it checks |
+| --- | --- | --- |
+| API | `{"kind":"api","path":"/cart","status":200,"fields":{"cart.count":0}}` | GET status and optional nested scalar fields |
+| SQLite | `{"kind":"sqlite","fixture":"shop","table":"orders","where":{"state":"new"},"count":2}` | Read-only row count with optional equality filters |
+| CLI | `{"kind":"cli","fixture":"summary","exit_code":0,"stdout":"Empty"}` | Exit code and optional exact UTF-8 output after removing a final line ending |
+
+Use `"url":"local"` for SQLite and CLI alone. Chromium starts only for browser steps. API checks use IPv4 loopback on the app port with root-relative paths, no queries and no redirect following. Field checks support dot-separated object keys and JSON bodies up to 1 MiB. CLI checks allow 10 seconds and compare up to 64 KiB of output.
+
+### Try the local example
+
+After installation run this in the checkout on Linux or macOS. It creates a disposable SQLite database and a fixed demo command.
+
+```sh
+export RC_FIXTURES="$(.venv/bin/python - <<'PY'
+import json, sqlite3, sys, tempfile
+from pathlib import Path
+db = Path(tempfile.mkdtemp()) / "shop.db"
+with sqlite3.connect(db) as conn:
+    conn.execute("CREATE TABLE orders(id INTEGER)")
+print(json.dumps({"databases":{"shop":str(db)}, "commands":{"summary":[sys.executable,"-I","-c","print('Empty')"]}}))
+PY
+)"
+.venv/bin/python realitycheck.py --task examples/local.json
+unset RC_FIXTURES
+```
+
+For your own fixtures set RC_FIXTURES to a JSON object like the one above before installation. The installer copies it into local MCP configuration. Use absolute paths and fixed argument lists. Keep secrets out of configuration. Only enable trusted repeatable commands. They run with your permissions on every retry, without a shell, inheriting only PATH, LANG and SYSTEMROOT when available. Without configuration CLI and database checks stay UNVERIFIED.
+
+Changes to RC_FIXTURES affect the plan hash for CLI and SQLite. Start a fresh reviewed task after reconfiguration. JSON receipts record observed HTTP status, counts, exit codes or output match flags. They omit response bodies and CLI output. Missing or altered receipts invalidate the affected result on integrity checks.
 
 ## 2.1 · Start with an ordinary web request
 
@@ -51,7 +85,7 @@ The submit hook binds the exact numbered text to the turn. The agent calls begin
 | FAILED | At least one failure and no passes |
 | UNVERIFIED | Checks lack usable evidence and none passed |
 
-The Stop hook requests further work up to **three times per prompt** while incomplete. It cannot force a model to continue, override permissions or guarantee that the chosen assertions capture the meaning of every sentence. A new guarded request replaces the previous guard. Unrelated questions pause unfinished tasks. On a real blocker, report INCOMPLETE and the missing evidence. Guard state under ~/.cache/realitycheck/guards contains a prompt digest, pending IDs and screenshot references. Reports contain criterion text. Keep sensitive data out of prompts and screenshots.
+The Stop hook requests further work up to **three times per prompt** while incomplete. It cannot force a model to continue, override permissions or guarantee that the chosen assertions capture the meaning of every sentence. A new guarded request replaces the previous guard. Unrelated questions pause unfinished tasks. On a real blocker, report INCOMPLETE and the missing evidence. Guard state under ~/.cache/realitycheck/guards contains a prompt digest, pending IDs and evidence references. Reports contain criterion text. Keep sensitive data out of prompts and screenshots.
 
 ### Terminal only
 
@@ -96,7 +130,7 @@ Claude Code also offers `/realitycheck:verify`. In Codex choose the verify skill
 | Stage | Skills | Evidence |
 | --- | --- | --- |
 | Plan | [requirements](skills/requirements/SKILL.md) · [verify](skills/verify/SKILL.md) | Explicit acceptance criteria and SHA-256 |
-| Interact | [frontend-check](skills/frontend-check/SKILL.md) · [backend-check](skills/backend-check/SKILL.md) | Browser state changes and typed JSON fields |
+| Interact | [frontend-check](skills/frontend-check/SKILL.md) · [backend-check](skills/backend-check/SKILL.md) | Browser interactions, API, SQLite and CLI checks |
 | Inspect | [responsive-check](skills/responsive-check/SKILL.md) · [accessibility-check](skills/accessibility-check/SKILL.md) | Overflow and potential labeling issues |
 | Measure | [performance-check](skills/performance-check/SKILL.md) · [dependency-check](skills/dependency-check/SKILL.md) | Local load samples and runtime versions |
 | Compare | [regression-check](skills/regression-check/SKILL.md) · [visual-diff](skills/visual-diff/SKILL.md) | Regressions, image pairs and changed pixels |
@@ -170,14 +204,14 @@ The server uses stdio. Running `.venv/bin/python realitycheck.py` without a plan
 | collect_console_errors | run_id | Counts per check, without console text |
 | dependency_status | none | Runtime versions and Chromium availability |
 | list_runs | optional limit (1–50) | Newest run IDs, times, plan hashes and report paths |
-| get_verification_status | run_id | Recorded result with current screenshot integrity |
+| get_verification_status | run_id | Recorded result with current evidence integrity |
 | capture_screenshot | run_id, check_number | Stored screenshot path and current hash, indexed from 1 |
 | compare_runs | before, after | Same-plan status changes and visual comparison |
 | generate_report | run_id | Rebuilds the HTML and JSON from stored observations |
 
 ## Local history
 
-By default, the MCP process remembers the last 50 runs. Restarting clears that index. Reports on disk survive until temporary files are cleaned up. A different URL, width, order or assertion changes the plan hash. Comparisons require two distinct runs with identical plan hashes and intact screenshots. A missing or modified screenshot turns the affected status into UNVERIFIED on the next status request. Saved HTML and JSON remain snapshots.
+By default, the MCP process remembers the last 50 runs. Restarting clears that index. Reports on disk survive until temporary files are cleaned up. A different URL, width, order or assertion changes the plan hash. Comparisons require two distinct runs with identical plan hashes and intact evidence. A missing or modified screenshot or receipt turns the affected status into UNVERIFIED on the next status request. Saved HTML and JSON remain snapshots.
 
 To keep runs across restarts, opt in when installing. Use a dedicated private directory outside your Git checkout. Example for a Linux or macOS terminal:
 
@@ -198,7 +232,7 @@ With persistence enabled, runs.sqlite3 stores result metadata. Each run has a di
 ## Limits and privacy
 
 - Use disposable local apps and synthetic data. Clicks can change server data. Never put secrets in checks. Screenshots may contain sensitive information.
-- Only HTTP localhost or 127.0.0.1 with an explicit port and no query or fragment is accepted. Cross-origin HTTP resources and WebSockets are blocked. Some apps depend on these. This is not a sandbox.
+- For network checks only HTTP localhost or 127.0.0.1 with an explicit port and no query or fragment is accepted. Cross-origin HTTP resources and WebSockets are blocked. Some apps depend on these. This is not a sandbox.
 - The agent sees requirement names, result metadata and paths. Review artifacts before sharing. No independent AI account is needed for the CLI.
 - A pass applies only to supplied assertions. Review omitted requirements yourself. Unavailable pages, manual checks and missing final assertions remain unverified. Pixel changes need human review. The accessibility and timing checks cannot establish WCAG compliance or production performance.
 - To remove the integration, uninstall realitycheck@realitycheck-local in each client and remove its local marketplace before moving the checkout.
