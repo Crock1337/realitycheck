@@ -79,11 +79,15 @@ class GuardTests(unittest.TestCase):
         image.write_bytes(b"hello")
         result = dict(
             verified=True,
+            run_id="run",
             pending=[],
             report=str(guard.ROOT / "index.html"),
             results=[dict(image="shot.png", image_sha256=guard.digest("hello"))],
         )
         guard.update(self.ticket, self.outline, "a", result)
+        self.assertFalse(guard.finalize(self.ticket, "a", "stale", True))
+        self.assertEqual(self.handle(self.stop)["decision"], "block")
+        self.assertTrue(guard.finalize(self.ticket, "a", "run", True))
         self.assertEqual(self.handle(self.stop), {})
         image.unlink()
         self.assertEqual(self.handle(self.stop)["decision"], "block")

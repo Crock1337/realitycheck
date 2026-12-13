@@ -8,6 +8,30 @@ A local acceptance testing plugin for **Claude Code** and **Codex CLI**. Verify 
 
 [Architecture](ARCHITECTURE.md) · [Install](#install) · [Run the demo](#run-the-demo) · [Skills](#skills) · [MCP reference](#mcp-reference) · [Limitations](#limits-and-privacy)
 
+## 3.0 · Verify the original request
+
+RealityCheck now builds the checklist directly from the first message. The agent can inspect the split before writing any tests. Try this prompt in Claude Code or Codex CLI with trusted hooks enabled.
+
+```text
+1. Check the cart title and the empty state
+2. Show "Shipping and returns"
+3. Check the API, CLI and SQLite
+```
+
+These three steps produce six criteria. The quoted label stays together. If the agent tests only the title, step 1 is PARTIAL, the other two are SKIPPED and coverage is 16.67%. Preview a request locally with `python realitycheck.py --analyze "Check the API, CLI and SQLite"`.
+
+### Upgrade from 2.x
+
+Update the checkout and reinstall using the [installation instructions](#install). Preserve any project-specific environment settings and restart the clients. Finish or restart old in-progress tasks before switching versions.
+
+1. Call `begin_prompt(url, prompt, guard_id)` with the **whole initial message**, including RC! when present. For CLI and SQLite alone use `local` as the URL. Compare the returned IDs and labels with the request. A recognized numbered or bulleted line can have several independent criteria.
+2. Submit checks to `verify_task`. Reruns replay earlier tests. When all criteria pass, prompt-based and guarded tasks return `checks_passed=true`, `audit_required=true` and **`verified=false`**. Compact mode follows the same rules.
+3. Call `audit_task(task_id, original_prompt)` with the same source text. Require both `scope_matches` and `verified`. A later run requires another audit. The Stop hook checks the active session, run and evidence. It can remind an agent up to three times. It cannot force a client to continue.
+
+**Compatibility.** Unguarded `begin_task` still accepts a reviewed numbered outline. Standalone `--task` files accept either `prompt` or `outline` and run the audit automatically. Stored reports and get_verification_status describe the check run. Use audit_task for the final task verdict.
+
+**Scope limits.** Automatic splitting uses Russian and English patterns. Review the preview for missing or unrelated criteria. Recognized lists preserve step numbers and protect common quoted phrases, inline code and parenthesized groups from automatic conjunction splitting. Use RC! with numbered lines and explicit | separators to control the split manually. Up to 30 criteria, 480 characters each and 16,000 characters per prompt are supported. Invalid or unsupported prompts produce an inactive preview with a reason. They do not receive automatic coverage. An exact digest match does not establish that the tests prove the user's intent.
+
 ## 2.3 · Catch weak checks and regressions
 
 “Clicking Add increments the count” needs evidence that the value changed. In a numbered task a visibility check alone leaves that criterion UNVERIFIED. Submit a stronger test for the same ID.
@@ -23,7 +47,7 @@ A local acceptance testing plugin for **Claude Code** and **Codex CLI**. Verify 
 - **quality_gaps** explains which proposed checks were too weak. They can be replaced before locking. Accepted assertions stay locked even when execution fails.
 - **coverage_percent** counts passing criteria divided by all criteria, including skipped ones. Two finished steps and two half-finished steps out of six can mean four of eight criteria passed, or 50%.
 - **regressions** lists IDs that passed on the previous attempt and no longer pass, including lost evidence. Fix the cause and rerun the task.
-- **audit_task** compares the supplied original prompt with the submit hook digest and checks the latest recorded scope and evidence. Include RC! when used. For unguarded tasks supply the numbered outline. After code changes run verify_task again before auditing.
+- **audit_task** compares the supplied original prompt with the submit hook digest and checks the latest recorded scope and evidence. Include RC! when used. For unguarded begin_task supply the numbered outline. After code changes run verify_task again before auditing.
 
 The transition rule recognizes selected English and Russian action phrases. It looks for different text or a hidden/visible transition on the same selector around the last action. For simple integer changes it also checks direction when specified. It cannot determine whether the agent chose the right selector or whether the checklist captured every intent. Standard unguarded verify plans do not use this rule.
 
@@ -72,7 +96,7 @@ python realitycheck.py --analyze "Build a website with login, cart and checkout"
 python realitycheck.py --review-changes
 ```
 
-The preview leaves session state untouched. Auto mode recognizes common Russian and English commands and splits punctuation and conjunctions. It can miss requests or split related words. Questions ending in a question mark, fenced code and pipes skip automatic parsing. For precise scope use the numbered format below.
+The preview leaves session state untouched. Auto mode recognizes common Russian and English commands and splits punctuation and conjunctions. It can miss requests or split related words. Questions ending in a question mark, fenced code and unnumbered text with pipes skip automatic parsing. For precise scope use the numbered format below.
 
 Run the optional review in a Git checkout. It flags possible placeholders on tracked lines added since HEAD and suggests checks based on project files. It excludes untracked files and runs no suggested commands. Review hints cannot mark a task complete.
 
@@ -96,7 +120,7 @@ RC!
 
 With trusted plugin hooks enabled, a fully numbered multiline prompt containing an HTTP localhost or 127.0.0.1 URL with an explicit port also activates this workflow without RC!. Only use disposable local fixtures. The app and hooks must run under the same local user.
 
-The submit hook binds the exact numbered text to the turn. The agent calls begin_task and receives criterion IDs. In verify_task, the requirement field is an ID such as 3.2. Every retry replays earlier assertions. Fix the app and send checks only for outstanding gaps, or send an empty list to repeat. A changed assertion, a duplicate test reused for two outcomes or a shortened guarded outline is rejected. To correct an erroneous test, start a new reviewed prompt and disclose the change.
+The submit hook binds the prompt and proposed outline to the turn. The agent calls begin_prompt and receives criterion IDs. In verify_task, the requirement field is an ID such as 3.2. Every retry replays earlier assertions. Fix the app and send checks only for outstanding gaps, or send an empty list to repeat. A changed assertion, a duplicate test reused for two outcomes or a shortened guarded outline is rejected. To correct an erroneous test, start a new reviewed prompt and disclose the change.
 
 | Stage | Meaning |
 | --- | --- |
@@ -215,11 +239,12 @@ The server uses stdio. Running `.venv/bin/python realitycheck.py` without a plan
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
-| audit_task | task_id, original_prompt | Compare scope and recheck stored evidence without rerunning tests |
+| audit_task | task_id, original_prompt | Compare source, recheck evidence and finalize the latest run |
+| begin_prompt | url, prompt, optional guard_id | Create a task directly from the original request |
 | begin_task | url, outline, optional guard_id from the submit hook | Frozen task ID and criterion IDs |
 | analyze_prompt | prompt | Preview automatic scope without binding a task |
 | task_status | task_id | Original criteria, pending IDs and checks to resubmit |
-| verify_task | task_id, checks, optional compact | Full rerun with optional shorter response |
+| verify_task | task_id, checks, optional compact | Full rerun with checks_passed and audit_required |
 | verify_requirements | plan | Checklist, missing assertions and plan hash |
 | verify | plan, optional expected_sha256 | Run ID, verdicts and report path |
 | check_responsive | url, optional widths | Defaults to 390, 768 and 1280 |

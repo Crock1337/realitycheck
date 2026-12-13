@@ -12,7 +12,7 @@ from rc_core import evidence, guard
 from rc_core.history import SQLiteHistory
 from rc_core.models import Check, Plan
 from rc_core.runner import verify
-from rc_core.tasks import begin_task, verify_task
+from rc_core.tasks import audit_task, begin_task, verify_task
 from tests.test_integration import App, ThreadingHTTPServer
 
 
@@ -70,7 +70,10 @@ class LocalChecks(unittest.TestCase):
                 ],
             )
             browser.assert_not_called()
-        self.assertTrue(result["verified"], result)
+        self.assertTrue(result["checks_passed"], result)
+        self.assertFalse(result["verified"])
+        self.assertIn("audit_task", event("Stop")["reason"])
+        self.assertTrue(audit_task(key, "RC!\n" + outline)["verified"])
         self.assertEqual(event("Stop"), {})
         folder = Path(result["report"]).parent
         self.assertNotIn(

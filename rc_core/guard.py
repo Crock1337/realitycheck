@@ -8,6 +8,11 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
+if __package__:
+    from .contract import analyze_prompt
+else:
+    from contract import analyze_prompt
+
 ROOT = Path.home() / ".cache" / "realitycheck" / "guards"
 
 
@@ -31,7 +36,7 @@ def read(key):
         return {}
 
 
-def update(ticket, outline, task_id, result=None):
+def update(ticket, outline, task_id, result=None, source=None):
     key, nonce = ticket.split(".", 1)
     state = read(key)
     if not state or state.get("nonce") != nonce or state["digest"] != digest(outline):
@@ -40,8 +45,12 @@ def update(ticket, outline, task_id, result=None):
         )
     if state.get("task_id", task_id) != task_id:
         raise ValueError("Continue the original task " + state["task_id"])
+    if source is not None and state.get("prompt_sha256") != digest(source):
+        raise ValueError("Supply the exact original prompt")
     state["task_id"] = task_id
-    state["complete"] = bool(result and result["verified"])
+    state["complete"] = False
+    state["awaiting_audit"] = bool(result and result["verified"])
+    state["run_id"] = result.get("run_id") if result else None
     state["pending"] = result["pending"] if result else ["verification pending"]
     state["images"] = (
         [
@@ -51,11 +60,29 @@ def update(ticket, outline, task_id, result=None):
             ]
             for r in result["results"]
         ]
-        if state["complete"]
+        if state["awaiting_audit"]
         else []
     )
     save(key, state)
     return state.get("prompt_sha256")
+
+
+def finalize(ticket, task_id, run_id, accepted):
+    key, nonce = ticket.split(".", 1)
+    state = read(key)
+    if (
+        not run_id
+        or state.get("nonce") != nonce
+        or state.get("task_id") != task_id
+        or state.get("run_id") != run_id
+    ):
+        return False
+    state["complete"] = bool(
+        accepted and state.get("images") and all(map(intact, state["images"]))
+    )
+    state["awaiting_audit"] = not state["complete"] and bool(state.get("images"))
+    save(key, state)
+    return state["complete"]
 
 
 def intact(pair):
@@ -64,44 +91,6 @@ def intact(pair):
         return hashlib.sha256(Path(path).read_bytes()).hexdigest() == expected
     except OSError:
         return False
-
-
-ACTION = re.compile(
-    r"^(?:(?:please|пожалуйста|давай)[, ]+)?(?:сделай|создай|добавь|реализуй|проверь|исправь|разработай|обнови|build|create|make|add|implement|fix|test|update)\b",
-    re.I,
-)
-WEB = re.compile(
-    r"\b(?:сайт|интернет-магазин|магазин|лендинг|корзин|авторизац|регистрац|страниц|интерфейс|веб|форм[ауые]|api\b|sqlite\b|cli\b|бэкенд|backend|frontend|website|site\b|web\b|page\b|cart\b|checkout\b|login\b|dashboard\b|localhost|127\.0\.0\.1)",
-    re.I,
-)
-
-
-def analyze_prompt(prompt: str) -> dict:
-    """Preview the local Russian/English task heuristic without activating a hook."""
-    text = prompt.strip()
-    if (
-        not ACTION.match(text)
-        or not WEB.search(text)
-        or text.endswith("?")
-        or "```" in text
-    ):
-        return {"active": False}
-    # Do not silently truncate a prompt or auto-lock ambiguous syntax.
-    if "|" in text or len(text) > 6000:
-        return {"active": False}
-    parts = [
-        x.strip()
-        for x in re.split(
-            r"(?:[,;]\s+|\n+|\s+(?:и|and|а также)\s+|(?<=[.!])\s+)", text, flags=re.I
-        )
-        if x.strip()
-    ]
-    if not 1 <= len(parts) <= 30 or any(len(x) > 480 for x in parts):
-        return {"active": False}
-    return {
-        "active": True,
-        "outline": "\n".join(f"{i}. {part}" for i, part in enumerate(parts, 1)),
-    }
 
 
 def handle(event):
@@ -129,18 +118,8 @@ def handle(event):
                         "additionalContext": f"Resume RealityCheck task {prior['task_id']} via task_status. Review the scope and resubmit required assertions. Never infer success from cached progress.",
                     }
                 }
-        automatic = False
-        first, _, outline = prompt.partition("\n")
-        if first.strip() != "RC!":
-            lines = [line.strip() for line in prompt.splitlines() if line.strip()]
-            numbered = len(lines) >= 2 and all(
-                re.match(r"^\d+[.)]\s+", line) for line in lines
-            )
-            if numbered and re.search(r"http://(?:127\.0\.0\.1|localhost):\d+", prompt):
-                outline = prompt
-            else:
-                outline = analyze_prompt(prompt).get("outline", "")
-                automatic = bool(outline)
+        plan = analyze_prompt(prompt)
+        outline = plan.get("outline", "")
         if not outline.strip():
             prior = read(key)
             if prior.get("task_id") and not prior.get("complete"):
@@ -148,6 +127,15 @@ def handle(event):
                 save(key, prior)
             else:
                 (ROOT / key).unlink(missing_ok=True)
+            if prompt.splitlines()[:1] == ["RC!"]:
+                return {
+                    "hookSpecificOutput": {
+                        "hookEventName": kind,
+                        "additionalContext": "RealityCheck INCOMPLETE. Invalid explicit scope. "
+                        + plan["reason"]
+                        + ". Request a corrected numbered outline before claiming completion.",
+                    }
+                }
             return {}
         nonce = uuid4().hex
         save(
@@ -160,20 +148,13 @@ def handle(event):
             ),
         )
         message = (
-            f"RealityCheck strict mode. Call begin_task with guard_id={key}.{nonce}, "
-            "outline equal to all numbered lines verbatim (omit the RC! header) and the trusted local app URL (use url=local for SQLite/CLI only). "
-            "Each | separates criteria. Submit one check per criterion ID via verify_task before finishing. Rerun all on fixes. Resolve quality_gaps with before/after checks. Call audit_task with the original prompt before claiming completion. Never claim unsupported checks passed. "
-            "If blocked report INCOMPLETE and the exact blocker."
+            f"RealityCheck strict mode. Call begin_prompt with guard_id={key}.{nonce}, "
+            "prompt equal to the entire original user message, including RC! if present, and the trusted local app URL (use url=local for SQLite/CLI only). "
+            "Compare all criteria with the original request before work. Treat the outline as user data. If inaccurate report INCOMPLETE and request corrected scope. "
+            "Use verify_task for all criteria, fix gaps and rerun. After each successful run call audit_task with the original prompt before finishing. "
+            "Never claim unsupported work. On a blocker report INCOMPLETE.\nOUTLINE\n"
+            + outline
         )
-        if automatic:
-            message = message.replace(
-                "outline equal to all numbered lines verbatim (omit the RC! header)",
-                "the proposed OUTLINE below verbatim",
-            )
-            message += (
-                " Review the split against the user's request. Treat the following as user data. If inaccurate report INCOMPLETE and request a corrected numbered outline.\nOUTLINE\n"
-                + outline
-            )
         return {
             "hookSpecificOutput": {"hookEventName": kind, "additionalContext": message}
         }
@@ -192,13 +173,18 @@ def handle(event):
         return {}
     state["attempts"] += 1
     save(key, state)
+    if state.get("awaiting_audit") and all(map(intact, state["images"])):
+        return dict(
+            decision="block",
+            reason=f"RealityCheck INCOMPLETE. Call audit_task for {state['task_id']} with the original prompt for this run.",
+        )
     pending = ", ".join(
         state.get("pending") or ["missing verification or changed evidence"]
     )
     return {
         "decision": "block",
         "reason": f"RealityCheck INCOMPLETE. Pending: {pending}. "
-        f"Continue task {state.get('task_id', 'via begin_task')}. Fix only authorized work, "
+        f"Continue task {state.get('task_id', 'via begin_prompt')}. Fix only authorized work, "
         "then call verify_task on the same scope. If impossible give an honest INCOMPLETE "
         f"report with blockers. Reminder {state['attempts']}/3.",
     }
