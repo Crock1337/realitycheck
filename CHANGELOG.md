@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Check supplied tests against an optional independent list of requirement and viewport pairs.
+- Surface omitted checks in previews and reports.
+- Pin a reviewed plan hash in the CLI or MCP to reject unexpected changes before execution.
+
 ## 1.1.0
 
 - Add optional SQLite history and list_runs for resuming verification across client restarts.

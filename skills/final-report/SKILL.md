@@ -3,6 +3,8 @@ name: final-report
 description: Summarize completed, failed and unverified requirements with links to local evidence.
 ---
 
+Include all expected rows in order. Distinguish omitted checks from manual rows and failed assertions. Count missing indices only once because they already appear in unverified.
+
 Call generate_report with the run_id and read the result. Check the original requirement list for omissions. Count omitted requirements as unverified in the narrative and disclose why counts differ. Give a one-line verdict followed by a concise table of requirement, observed outcome, status and screenshot.
 
 List blockers in order of user impact. Link HTML and JSON, include the plan hash, and distinguish a fresh run from a regenerated report. Do not expose private fixture data.

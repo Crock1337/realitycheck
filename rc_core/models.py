@@ -43,9 +43,16 @@ class Step(Strict):
         return self
 
 
-class Check(Strict):
+class Target(Strict):
     requirement: str = Field(min_length=1, max_length=500)
     width: int = Field(default=1280, ge=320, le=2400)
+
+    @property
+    def key(self):
+        return (self.requirement, self.width)
+
+
+class Check(Target):
     steps: list[Step] = Field(default_factory=list, max_length=20)
 
     @property
@@ -56,6 +63,8 @@ class Check(Strict):
 class Plan(Strict):
     url: str
     checks: list[Check] = Field(min_length=1, max_length=30)
+
+    expected: list[Target] | None = Field(default=None, min_length=1, max_length=30)
 
     @model_validator(mode="after")
     def local(self):
@@ -78,14 +87,36 @@ class Plan(Strict):
         keys = [(c.requirement, c.width) for c in self.checks]
         if len(keys) != len(set(keys)):
             raise ValueError("Duplicate requirement and width")
+        if self.expected:
+            required = {t.key for t in self.expected}
+            if len(required) != len(self.expected):
+                raise ValueError("Duplicate expected requirement and width")
+            if set(keys) - required:
+                raise ValueError(
+                    "Every check must match an expected requirement and width"
+                )
         return self
+
+    def checklist(self):
+        """Use the reviewed order and distinguish omissions from manual rows."""
+        actual = {c.key: c for c in self.checks}
+        return [
+            (actual.get(t.key) or Check(**t.model_dump()), t.key not in actual)
+            for t in self.expected or self.checks
+        ]
+
+    def digest(self):
+        serialized = self.model_dump_json(exclude_none=True)
+        return hashlib.sha256(serialized.encode()).hexdigest()
 
 
 def verify_requirements(plan: Plan) -> dict:
     """Validate a checklist without executing the page. Identify missing assertions."""
-    gaps = [i for i, c in enumerate(plan.checks, 1) if not c.has_assertion]
+    rows = plan.checklist()
     return dict(
-        plan_sha256=hashlib.sha256(plan.model_dump_json().encode()).hexdigest(),
-        requirements=[c.requirement for c in plan.checks],
-        unverified=gaps,
+        plan_sha256=plan.digest(),
+        requirements=[c.requirement for c, _ in rows],
+        widths=[c.width for c, _ in rows],
+        missing=[i for i, (_, missing) in enumerate(rows, 1) if missing],
+        unverified=[i for i, (c, _) in enumerate(rows, 1) if not c.has_assertion],
     )

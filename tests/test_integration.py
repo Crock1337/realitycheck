@@ -113,6 +113,23 @@ async def demo(url):
         assert not data["verified"]
         for row in data["results"][:3]:
             assert Path(data["report"]).with_name(row["image"]).stat().st_size > 0
+        strict = dict(
+            url=url,
+            checks=checks[:1],
+            expected=[dict(requirement="Add one item"), dict(requirement="Export")],
+        )
+        preview = await call("verify_requirements", plan=strict)
+        assert preview["missing"] == [2]
+        guarded = await call(
+            "verify", plan=strict, expected_sha256=preview["plan_sha256"]
+        )
+        assert not guarded["verified"] and guarded["passed"] == 1
+        assert guarded["results"][1]["status"] == "UNVERIFIED"
+        assert "No check supplied" in Path(guarded["report"]).read_text()
+        mismatch = await client.call_tool(
+            "verify", {"plan": plan, "expected_sha256": preview["plan_sha256"]}
+        )
+        assert mismatch.isError
         key = data["run_id"]
         assert (await call("get_verification_status", run_id=key))["passed"] == 1
         assert (await call("generate_report", run_id=key))["report"] == data["report"]
